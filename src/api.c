@@ -56,12 +56,6 @@ static MslResult public_result(MslCoreResult result) { return (MslResult)result;
 
 uint32_t msl_api_abi_version(void) { return 2; }
 
-static int supported_stage(uint32_t stage) {
-  return stage == MSL_STAGE_FOUNTAIN_OF_DREAMS || stage == MSL_STAGE_POKEMON_STADIUM ||
-         stage == MSL_STAGE_YOSHIS_STORY || stage == MSL_STAGE_DREAM_LAND_N64 ||
-         stage == MSL_STAGE_BATTLEFIELD || stage == MSL_STAGE_FINAL_DESTINATION;
-}
-
 static int supported_character(uint8_t character) {
   return character == MSL_CHARACTER_MARIO || character == MSL_CHARACTER_DRMARIO ||
          character == MSL_CHARACTER_FOX ||
@@ -91,7 +85,7 @@ int msl_core_translate_config(const MslMatchConfig* source, MslCoreMatchConfig* 
   uint8_t ports[MSL_MAX_PLAYERS];
   uint32_t player;
 
-  if (source == NULL || target == NULL || !supported_stage(source->stage) ||
+  if (source == NULL || target == NULL || !msl_core_supported_stage(source->stage) ||
       (source->num_players < 2 || source->num_players > 4) || !isfinite(source->damage_ratio) ||
       source->damage_ratio <= 0.0F || source->stocks == 0 ||
       source->viewpoint_player >= source->num_players || source->stadium_transformations > 1 ||

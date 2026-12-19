@@ -102,6 +102,7 @@ REQUIRED_FILES = {
     *STADIUM_ARCHIVES,
     "GrSt.dat",
     "GrOp.dat",
+    "GrBb.dat",
 }
 
 

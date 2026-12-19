@@ -59,7 +59,7 @@ def test_peach_pull_throw_reserves_runtime_items(monkeypatch) -> None:
     monkeypatch.setenv("MSL_DATA_DIR", str(ROOT / "data"))
     with msl.EnvBatch(batch_size=64, length=128, num_players=4) as env:
         env.configure_matches([msl.MatchConfig(
-            stage=tuple(msl.Stage)[i % 6], seed=i,
+            stage=tuple(msl.Stage)[i % len(msl.Stage)], seed=i,
             players=tuple(msl.PlayerConfig(msl.Character.PEACH, team_id=t)
                           for t in (0, 1, 1, 0)),
             is_teams=True, friendly_fire=True) for i in range(env.batch_size)])
@@ -194,6 +194,48 @@ def test_parallel_stadium_modes(monkeypatch) -> None:
         env.reset_matches([0])
         assert not env.current_frame["stage"]["stadium_type"][0]
         assert env.current_frame["stage"]["stadium_type"][2] != 0
+
+
+def test_big_blue_flyer_and_car_motion_survive_restore(monkeypatch) -> None:
+    """Run Fox off the Flyer onto a car while Falcon rides the Flyer."""
+    monkeypatch.setenv("MSL_DATA_DIR", str(ROOT / "data"))
+    config = msl.MatchConfig(
+        stage=msl.Stage.BIG_BLUE,
+        players=(msl.PlayerConfig(msl.Character.FALCON),
+                 msl.PlayerConfig(msl.Character.FOX)),
+        seed=322776, playback_spawn=True, ucf_cardinals_1_0_enabled=False,
+    )
+    # Native Slippi post-frame coordinates, with no playback resync.
+    # The car pitches independently, then leaves the screen with Fox.
+    positions = {
+        -40: ((-41.25, 44.297813), (41.25, 37.49221)),
+        0: ((-41.25, 43.18553), (83.57028, -21.463324)),
+        348: ((-44.70841, 64.44467), (79.383385, 28.4089)),
+        533: ((-42.99908, 42.848164), (83.96665, -19.686913)),
+        1128: ((26.94259, 47.01243), (129.2591, -0.73644155)),
+    }
+    with msl.EnvBatch(batch_size=2, length=2, action_format="raw",
+                      ucf_cardinals_1_0_enabled=False) as env:
+        env.configure_matches([config, config])
+        env.reset_all()
+        for frame in range(-122, 1501):
+            pads = env.current_action_frame["players"]
+            pads[:] = 0
+            if -37 <= frame < -12:
+                pads[0, 1]["main_x"] = 80
+            env.step_and_reset()
+            if frame == 178:
+                assert env.current_frame[0].tobytes() != env.current_frame[1].tobytes()
+                env.restore(1, env.save(0))
+            if frame > 178:
+                assert env.current_frame[0].tobytes() == env.current_frame[1].tobytes()
+            if frame in positions:
+                p = env.current_frame[0]["slots"][:2]
+                xy = np.column_stack((p["pos_x"], p["pos_y"]))
+                np.testing.assert_array_equal(xy, np.asarray(positions[frame], dtype=np.float32))
+        np.testing.assert_array_equal(env.current_frame[0]["slots"]["stocks"][:2], [4, 3])
+        env.reset_all()
+        assert np.all(env.current_frame["frame_id"] == -123)
 
 
 @pytest.mark.parametrize("version", [None, 1])
@@ -423,7 +465,7 @@ def test_supported_character_and_stage_enums() -> None:
         19,
         22,
     ]
-    assert [int(stage) for stage in msl.Stage] == [2, 3, 8, 28, 31, 32]
+    assert [int(stage) for stage in msl.Stage] == [2, 3, 8, 24, 28, 31, 32]
 
 
 def test_envbatch_controller_step_and_arbitrary_restore(monkeypatch) -> None:

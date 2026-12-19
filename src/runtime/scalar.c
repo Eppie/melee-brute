@@ -26,6 +26,7 @@
 #include "lb/lbarchive.h"
 #include "lb/lbspdisplay.h"
 #include "mp/mpcoll.h"
+#include "mp/mpisland.h"
 #include "mp/mplib.h"
 #include "mp/types.h"
 #include "pl/player.h"
@@ -60,12 +61,6 @@
 #include <MSL/math.h>
 
 enum {
-    MSL_CORE_STAGE_FOUNTAIN_OF_DREAMS = 2,
-    MSL_CORE_STAGE_POKEMON_STADIUM = 3,
-    MSL_CORE_STAGE_YOSHIS_STORY = 8,
-    MSL_CORE_STAGE_DREAM_LAND = 28,
-    MSL_CORE_STAGE_BATTLEFIELD = 31,
-    MSL_CORE_STAGE_FINAL_DESTINATION = 32,
     MSL_CORE_CHAR_MARIO = 0,
     MSL_CORE_CHAR_FOX = 1,
     MSL_CORE_CHAR_CAPTAIN_FALCON = 2,
@@ -100,15 +95,18 @@ extern StageData grOp_803E6748;
 extern StageData grPs_803E1334;
 extern StageData grSt_803E274C;
 
+extern StageData grBb_803E2D20;
+
 typedef struct MslCoreStageSpec {
     uint8_t external_id;
     InternalStageId internal_id;
     const char* archive;
     StageData* source;
-    uint16_t runtime_animation_mask;
-    uint16_t static_stage_proc_mask;
+    uint64_t runtime_animation_mask;
+    uint64_t static_stage_proc_mask;
     Vec3 singles_spawn[MSL_CORE_MAX_PLAYERS];
     Vec3 teams_spawn[MSL_CORE_MAX_PLAYERS];
+    bool map_spawn;
 } MslCoreStageSpec;
 
 #ifdef MSL_CORE_NATIVE
@@ -146,7 +144,7 @@ static uint64_t fingerprint_game_data(const MslCoreGameData* game_data)
 // refs/slippi-ssbm-asm/External/NeutralSpawn/NeutralSpawn.asm
 // refs/melee/src/melee/gr/{grbattle.c,grpstadium.c,ground.c}
 static const MslCoreStageSpec stage_specs[] = {
-    { MSL_CORE_STAGE_FOUNTAIN_OF_DREAMS,
+    { MSL_STAGE_FOUNTAIN_OF_DREAMS,
       IZUMI,
       "/GrIz.dat",
       &grIz_803E0E5C,
@@ -156,7 +154,7 @@ static const MslCoreStageSpec stage_specs[] = {
         { 0.0F, 5.25F, 0.0F }, { 0.0F, 48.0F, 0.0F } },
       { { -41.25F, 21.0F, 0.0F }, { -41.25F, 5.0F, 0.0F },
         { 41.25F, 27.0F, 0.0F }, { 41.25F, 5.0F, 0.0F } } },
-    { MSL_CORE_STAGE_POKEMON_STADIUM,
+    { MSL_STAGE_POKEMON_STADIUM,
       PSTADIUM,
       "/GrPs.dat",
       &grPs_803E1334,
@@ -166,7 +164,7 @@ static const MslCoreStageSpec stage_specs[] = {
         { 70.0F, 7.0F, 0.0F }, { -70.0F, 7.0F, 0.0F } },
       { { -40.0F, 32.0F, 0.0F }, { -40.0F, 5.0F, 0.0F },
         { 40.0F, 32.0F, 0.0F }, { 40.0F, 5.0F, 0.0F } } },
-    { MSL_CORE_STAGE_YOSHIS_STORY,
+    { MSL_STAGE_YOSHIS_STORY,
       STORY,
       "/GrSt.dat",
       &grSt_803E274C,
@@ -176,7 +174,7 @@ static const MslCoreStageSpec stage_specs[] = {
         { 0.0F, 46.9F, 0.0F }, { 0.0F, 4.9F, 0.0F } },
       { { -42.0F, 26.6F, 0.0F }, { -42.0F, 5.0F, 0.0F },
         { 42.0F, 28.0F, 0.0F }, { 42.0F, 5.0F, 0.0F } } },
-    { MSL_CORE_STAGE_DREAM_LAND,
+    { MSL_STAGE_DREAM_LAND_N64,
       OLDPUPUPU,
       "/GrOp.dat",
       &grOp_803E6748,
@@ -187,7 +185,7 @@ static const MslCoreStageSpec stage_specs[] = {
         { 0.0F, 7.0F, 0.0F }, { 0.0F, 58.5F, 0.0F } },
       { { -46.6F, 37.2F, 0.0F }, { -46.6F, 5.0F, 0.0F },
         { 47.4F, 37.3F, 0.0F }, { 47.4F, 5.0F, 0.0F } } },
-    { MSL_CORE_STAGE_BATTLEFIELD,
+    { MSL_STAGE_BATTLEFIELD,
       BATTLE,
       "/GrNBa.dat",
       &grNBa_803E7E38,
@@ -200,7 +198,7 @@ static const MslCoreStageSpec stage_specs[] = {
         { 0.0F, 8.0F, 0.0F }, { 0.0F, 62.4F, 0.0F } },
       { { -38.8F, 35.2F, 0.0F }, { -38.8F, 5.0F, 0.0F },
         { 38.8F, 35.2F, 0.0F }, { 38.8F, 5.0F, 0.0F } } },
-    { MSL_CORE_STAGE_FINAL_DESTINATION,
+    { MSL_STAGE_FINAL_DESTINATION,
       LAST,
       "/GrNLa.dat",
       &grNLa_803E7F90,
@@ -211,11 +209,13 @@ static const MslCoreStageSpec stage_specs[] = {
         { -20.0F, 10.0F, 0.0F }, { 20.0F, 10.0F, 0.0F } },
       { { -60.0F, 10.0F, 0.0F }, { -20.0F, 10.0F, 0.0F },
         { 60.0F, 10.0F, 0.0F }, { 20.0F, 10.0F, 0.0F } } },
+    { MSL_STAGE_BIG_BLUE, BIGBLUE, "/GrBb.dat", &grBb_803E2D20,
+      UINT64_MAX, 0, .map_spawn = true },
 };
 
 static _Thread_local MslCoreMatch* bound_stage_match;
 
-static const MslCoreStageSpec* stage_spec(uint8_t external_id)
+static const MslCoreStageSpec* stage_spec(uint32_t external_id)
 {
     size_t i;
 
@@ -225,6 +225,11 @@ static const MslCoreStageSpec* stage_spec(uint8_t external_id)
         }
     }
     return NULL;
+}
+
+int msl_core_supported_stage(uint32_t external_id)
+{
+    return stage_spec(external_id) != NULL;
 }
 
 static int neutral_spawn_order(const MslCoreMatch* match, int player)
@@ -256,6 +261,28 @@ static int neutral_spawn_order(const MslCoreMatch* match, int player)
         }
     }
     return order;
+}
+
+// External/NeutralSpawn/NeutralSpawn.asm, CheckIf2v2. For unbalanced
+// teams the patch leaves the original port spawns and facing in place.
+static bool msl_neutral_spawn_applies(const MslCoreMatch* match)
+{
+    int i;
+    if (!match->config.is_teams) {
+        return true;
+    }
+    for (i = 0; i < match->config.num_players; ++i) {
+        int count = 0;
+        int j;
+        for (j = 0; j < match->config.num_players; ++j) {
+            count += match->config.players[i].team_id ==
+                     match->config.players[j].team_id;
+        }
+        if (count != 2) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static void resolve_initial_facing(const MslCoreMatch* match)
@@ -430,13 +457,13 @@ static void configure_headless_ground_schedule(
     int i;
     for (i = 0; i < MSL_CORE_STAGE_GROUND_CAPACITY; ++i) {
         Ground* gp;
-        uint16_t map_bit;
+        uint64_t map_bit;
         if (!match->stage_ground_used[i]) {
             continue;
         }
         gp = &match->stage_ground[i];
-        HSD_ASSERT(501, gp->map_id >= 0 && gp->map_id < 16);
-        map_bit = (uint16_t) (1U << gp->map_id);
+        HSD_ASSERT(501, gp->map_id >= 0 && gp->map_id < 64);
+        map_bit = UINT64_C(1) << gp->map_id;
         if ((spec->runtime_animation_mask & map_bit) == 0) {
             msl_ground_use_headless_epoch_proc(gp->gobj);
         }
@@ -672,9 +699,7 @@ static int validate_config(MslCoreMatchConfig* config)
 #endif
 
     if (stage_spec(config->stage_id) == NULL) {
-        fprintf(stderr,
-                "current core supports the six legal stage ids "
-                "2,3,8,28,31,32\n");
+        fprintf(stderr, "unsupported external stage %u\n", config->stage_id);
         return -1;
     }
     if (config->num_players != 0 &&
@@ -1075,7 +1100,7 @@ static int match_construct(MslCoreMatch* match,
     }
 #ifdef MSL_CORE_NATIVE
     if ((config->stage_flags & MSL_STAGE_STADIUM_TRANSFORMATIONS) &&
-        (config->stage_id != MSL_CORE_STAGE_POKEMON_STADIUM ||
+        (config->stage_id != MSL_STAGE_POKEMON_STADIUM ||
          !game_data->has_stadium_archives))
     {
         return -1;
@@ -1260,6 +1285,10 @@ static int match_construct(MslCoreMatch* match,
 #ifdef MSL_CORE_NATIVE
     if (match->config.stage_flags & MSL_STAGE_STADIUM_TRANSFORMATIONS) {
         msl_stadium_reserve_transformations();
+    } else if (spec->map_spawn) {
+        // Rotating and deforming maps can split a connected platform
+        // into independent collision islands after construction.
+        msl_mp_island_reserve_dynamic();
     }
 #endif
     configure_headless_ground_schedule(match, spec);
@@ -1271,10 +1300,22 @@ static int match_construct(MslCoreMatch* match,
 #endif
     for (i = 0; i < match->config.num_players; ++i) {
         int slot = match->source_slots[i];
-        int spawn_order = neutral_spawn_order(match, i);
-        const Vec3* spawn = match->config.is_teams
-                                ? &spec->teams_spawn[spawn_order]
-                                : &spec->singles_spawn[spawn_order];
+        Vec3 spawn;
+        int order = neutral_spawn_order(match, i);
+        bool neutral = spec->map_spawn && msl_neutral_spawn_applies(match);
+        if (spec->map_spawn) {
+            // External/NeutralSpawn/NeutralSpawn.asm, SetSpawn_NotFound
+            // reads the stage joints, permuting their IDs for teams.
+            static const int team_spawns[] = { 0, 3, 1, 2 };
+            int joint = !neutral ? slot :
+                        match->config.is_teams ? team_spawns[order] : order;
+            if (!Ground_801C2D24(joint, &spawn)) {
+                return -1;
+            }
+        } else {
+            spawn = match->config.is_teams ? spec->teams_spawn[order]
+                                           : spec->singles_spawn[order];
+        }
         uint8_t encoded = match->config.players[i].facing_and_port;
 #ifdef MSL_CORE_NATIVE
         if (match->config.players[i].char_id == MSL_CORE_CHAR_SAMUS) {
@@ -1330,6 +1371,10 @@ static int match_construct(MslCoreMatch* match,
         // refs/melee/src/melee/gm/gm_16AE.c::fn_8016D8AC
         Player_SetHandicap(slot, match->config.players[i].handicap);
         Player_SetPlayerId(slot, slot);
+        if (neutral && facing == 0.0F) {
+            // NeutralSpawn.asm, SetSpawn_UpdateFacingDirection.
+            facing = spawn.x > 0.0F ? -1.0F : 1.0F;
+        }
         Player_SetFacingDirection(slot, facing);
         Player_SetControllerIndex(slot, slot + 1);
         // Standard VS PlayerInitData leaves xD_b2 clear, enabling magnify
@@ -1341,7 +1386,7 @@ static int match_construct(MslCoreMatch* match,
         // refs/melee/src/melee/gm/gm_16AE.c::fn_8016D8AC
         Player_SetFlagsBit3(slot, 1);
         Player_SetUnk4C(slot, (slot + 1) * 5);
-        Player_80032768(slot, (Vec3*) spawn);
+        Player_80032768(slot, &spawn);
     }
     resolve_initial_facing(match);
 #ifndef MSL_CORE_NATIVE
@@ -1555,7 +1600,7 @@ static int match_construct(MslCoreMatch* match,
     // admits one wave of at most five while no prior wave remains alive.
     runtime_item_count = msl_item_reserve_runtime_pools(
         peach_count != 0,
-        match->config.stage_id == MSL_CORE_STAGE_YOSHIS_STORY ? 5u : 0u,
+        match->config.stage_id == MSL_STAGE_YOSHIS_STORY ? 5u : 0u,
         151 + 64 * samus_count + 24 * link_count + 32 * sheik_count +
             48 * ics_count);
     // The compact construction graph no longer leaves renderer JObjs on the
@@ -1614,7 +1659,7 @@ static int preload_match_configuration(MslCoreGameData* game_data,
     memset(&config, 0, sizeof(config));
     memset(&previous_input, 0, sizeof(previous_input));
     config.stage_id = stage_id;
-    if (stage_id == MSL_CORE_STAGE_POKEMON_STADIUM &&
+    if (stage_id == MSL_STAGE_POKEMON_STADIUM &&
         game_data->has_stadium_archives)
     {
         config.stage_flags = MSL_STAGE_STADIUM_TRANSFORMATIONS;
@@ -1735,7 +1780,7 @@ static int preload_supported_game_data(MslCoreGameData* game_data)
     //   lbArchive_LoadSymbols}
     for (i = 0; i < sizeof(characters) / sizeof(characters[0]); ++i) {
         if (preload_match_configuration(game_data,
-                                        MSL_CORE_STAGE_FINAL_DESTINATION,
+                                        MSL_STAGE_FINAL_DESTINATION,
                                         characters[i], characters[i]) != 0)
         {
             return -1;
@@ -1749,7 +1794,7 @@ static int preload_supported_game_data(MslCoreGameData* game_data)
             continue;
         }
         if (preload_match_configuration(game_data,
-                                        MSL_CORE_STAGE_FINAL_DESTINATION,
+                                        MSL_STAGE_FINAL_DESTINATION,
                                         MSL_CHARACTER_KIRBY,
                                         characters[i]) != 0)
         {
@@ -1757,7 +1802,7 @@ static int preload_supported_game_data(MslCoreGameData* game_data)
         }
     }
     for (i = 0; i < sizeof(stage_specs) / sizeof(stage_specs[0]); ++i) {
-        if (stage_specs[i].external_id == MSL_CORE_STAGE_FINAL_DESTINATION) {
+        if (stage_specs[i].external_id == MSL_STAGE_FINAL_DESTINATION) {
             continue;
         }
         if (preload_match_configuration(game_data, stage_specs[i].external_id,
