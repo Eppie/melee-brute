@@ -8,6 +8,8 @@
 
 typedef struct MslCoreGameData MslCoreGameData;
 typedef struct MslCoreBatch MslCoreBatch;
+
+int msl_core_supported_stage(uint32_t external_id);
 typedef MslCoreCompare MslCoreState;
 struct MslReplayPreFrame;
 struct MslHitCredit;

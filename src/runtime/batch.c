@@ -73,16 +73,6 @@ static void* row_mutable(void* rows, size_t stride, uint32_t index)
     return (uint8_t*) rows + (size_t) index * stride;
 }
 
-static int supported_stage(uint32_t stage_id)
-{
-    return stage_id == MSL_STAGE_FOUNTAIN_OF_DREAMS ||
-           stage_id == MSL_STAGE_POKEMON_STADIUM ||
-           stage_id == MSL_STAGE_YOSHIS_STORY ||
-           stage_id == MSL_STAGE_DREAM_LAND_N64 ||
-           stage_id == MSL_STAGE_BATTLEFIELD ||
-           stage_id == MSL_STAGE_FINAL_DESTINATION;
-}
-
 static int supported_character(uint8_t char_id)
 {
     return char_id == MSL_CHARACTER_FOX ||
@@ -117,7 +107,7 @@ static int valid_config(const MslCoreMatchConfig* config)
 {
     uint8_t source_slots[MSL_CORE_MAX_PLAYERS];
     uint32_t player;
-    if (config == NULL || !supported_stage(config->stage_id) ||
+    if (config == NULL || !msl_core_supported_stage(config->stage_id) ||
         (config->num_players < 2 || config->num_players > 4) ||
         !isfinite(config->match_damage_ratio) ||
         config->match_damage_ratio < 0.0F)

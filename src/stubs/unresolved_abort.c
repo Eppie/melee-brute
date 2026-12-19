@@ -68,10 +68,7 @@ ABORT_STUB(it_802E5EF4)
 ABORT_STUB(it_802E5F8C)
 ABORT_STUB(it_802EAAEC)
 ABORT_STUB(it_802EADD8)
-ABORT_STUB(it_802EAF28)
 
-ABORT_STUB(grKongo_801D828C)
-ABORT_STUB(grOldKongo_802105C8)
 
 // The complete common MotionState table deliberately retains entries and
 // kind-dispatch branches for fighters, held items, and stages outside the
@@ -122,8 +119,6 @@ ABORT_STUB(ftMh_ThrownMasterHand_Coll)
 ABORT_STUB(ftMh_ThrownMasterHand_IASA)
 ABORT_STUB(ftMh_ThrownMasterHand_Phys)
 ABORT_STUB(ftSb_Init_8014FBA4)
-ABORT_STUB(grKongo_801D8270)
-ABORT_STUB(grOldKongo_802105AC)
 ABORT_STUB(it_80291CCC)
 ABORT_STUB(it_80291CF4)
 ABORT_STUB(it_80291FA8)

@@ -493,13 +493,7 @@ void Ground_801C0800(StructPairWithStageID* pair)
             }
         }
 
-        if (stage_info.ald_yaku_all != NULL) {
-            for (i = 1; stage_info.ald_yaku_all[i] != NULL; i++) {
-                Article* a = it_804D6D38[Pokemon_Random - It_Kind_Kuriboh];
-                a->xC_itemStates->x0_itemStateDesc[i].xC_script =
-                    stage_info.ald_yaku_all[i];
-            }
-        }
+        // ALDYakuAll is already bound by grDatFiles_801C6038.
     }
     if (stage_info.map_ptcl != NULL && stage_info.map_texg != NULL) {
         psInitDataBankLoad(0x1E, stage_info.map_ptcl, stage_info.map_texg, 0,

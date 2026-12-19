@@ -42,7 +42,7 @@ static inline void setPointValue(int player, int kind, unsigned int val)
 #pragma dont_inline on
 unsigned int pl_800386D8(plActionStats* arg0, ssize_t arg1)
 {
-    return arg0->by_attack_hi[arg1];
+    return arg0->extended_attacks[arg1 - StatsAttack_Count];
 }
 #pragma pop
 

@@ -24,7 +24,7 @@ enum {
     // The complete roster and Kirby copy preload use 114.6 MB. Shared
     // GameData is initialized once; keep its existing 128 MiB reserve.
     // tests/melee_core/runtime_census.c
-    MSL_MEMORY_GAME_DATA_BYTES = 128 * 1024 * 1024,
+    MSL_MEMORY_GAME_DATA_BYTES = 160 * 1024 * 1024,
     // Native supported-domain construction remains below 2.75 MiB after
     // bounded source pools and exact relocation metadata. Keep a measured
     // 3 MiB hard ceiling; runtime allocation is forbidden after sealing.

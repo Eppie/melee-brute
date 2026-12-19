@@ -472,6 +472,11 @@ int gm_8016B1C4(void) { return 0; }
 // not enable the x5_3 special-mode flag consumed by Sing's Stadium hook.
 bool gm_8016B1D8(void) { return false; }
 int gm_8016B204(void) { return 1; }
+bool gm_IsCurrently1PMode(void) { return false; }
+// gm_16AE.c::gm_8016AE80, standard VS uses -1 for items off.
+int gm_8016AE80(void) { return -1; }
+// gm_16AE.c, MatchInitData::x6 is clear in standard VS.
+bool gm_8016B238(void) { return false; }
 float gm_8016B248(void) { return msl_damage_ratio; }
 
 static int msl_match_standings_score(int slot)
@@ -793,14 +798,6 @@ void Stage_UnkSetVec3TCam_Offset(Vec3* out)
     out->y = stage_info.cam_info.cam_y_offset;
     out->z = 0.0F;
 }
-
-// Corneria's Fox/Falco easter-egg gates are queried by common taunt input even
-// on other stages. Their exact Final Destination projection is false; the
-// follow-up stage callbacks cannot be entered.
-bool grCorneria_801E2CE8(void) { return false; }
-bool grCorneria_801E2B80(void) { return false; }
-bool grCorneria_801E2C34(void) { return false; }
-void grCorneria_801E2AF4(void) {}
 
 // Crowd audio is headless, but the crowd configuration's angle multiplier is
 // used in source knockback calculation and therefore remains gameplay state.

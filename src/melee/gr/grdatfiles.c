@@ -13,6 +13,8 @@
 #ifdef MSL_CORE_HOSTED
 #include <runtime/context.h>
 #include <runtime/source_state.h>
+#include "platform/native_dat.h"
+#include "it/it_3F14.h"
 #endif
 
 /// @todo Bad split?
@@ -64,8 +66,8 @@ void grDatFiles_801C6038(void* arg0, s32 arg1, s32 arg2)
                 HSD_ArchiveGetPublicAddress(sp14, "grGroundParam");
             stage_info.itemdata =
                 HSD_ArchiveGetPublicAddress(sp14, "itemdata");
-            stage_info.ald_yaku_all =
-                HSD_ArchiveGetPublicAddress(sp14, "ALDYakuAll");
+            msl_core_item_state()->stage_hazard =
+                msl_native_stage_hazard(sp14);
             stage_info.map_ptcl =
                 HSD_ArchiveGetPublicAddress(sp14, "map_ptcl");
             stage_info.map_texg =
@@ -94,7 +96,7 @@ void grDatFiles_801C6038(void* arg0, s32 arg1, s32 arg2)
             stage_info.coll_data = NULL;
             stage_info.param = &grDatFiles_803E0848;
             stage_info.itemdata = NULL;
-            stage_info.ald_yaku_all = NULL;
+            msl_core_item_state()->stage_hazard = NULL;
             stage_info.map_ptcl = NULL;
             stage_info.map_texg = NULL;
             stage_info.yakumono_param = NULL;

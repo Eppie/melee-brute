@@ -14,6 +14,7 @@ from .raw import (
     SUPPORTED_CHARACTERS,
     SUPPORTED_STAGES,
     STADIUM_ARCHIVES,
+    VERSUS_ARCHIVES,
     data_root,
     sha256_file,
     validate_raw_dir,
@@ -95,13 +96,8 @@ REQUIRED_FILES = {
     "EfMtData.dat",
     "EfNsData.dat",
     "EfLkData.dat",
-    "GrNLa.dat",
-    "GrNBa.dat",
-    "GrIz.dat",
-    "GrPs.dat",
+    *VERSUS_ARCHIVES,
     *STADIUM_ARCHIVES,
-    "GrSt.dat",
-    "GrOp.dat",
 }
 
 

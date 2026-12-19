@@ -100,7 +100,7 @@ struct StageInfo {
     }** itemdata;
     /* +6AC */ MapCollData* coll_data;
     /* +6B0 */ UnkStage6B0* param;
-    /* +6B4 */ UNK_T** ald_yaku_all;
+    /* +6B4 ALDYakuAll is part of the per-stage article. */
     /* +6B8 */ void* map_ptcl;
     /* +6BC */ void* map_texg;
     /* +6C0 */ void* yakumono_param;

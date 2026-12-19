@@ -30,7 +30,7 @@
 
 enum {
     MSL_CORE_DATA_ROOT_CAPACITY = 1024,
-    MSL_CORE_STAGE_GROUND_CAPACITY = 10,
+    MSL_CORE_STAGE_GROUND_CAPACITY = 64,
 #ifdef MSL_CORE_NATIVE
     MSL_CORE_PEACH_TURNIP_OWNER_CAPACITY = 16,
 #endif
@@ -76,7 +76,8 @@ typedef struct MslCoreMatch {
     // half rather than an independently simulated fighter.
     // refs/melee/src/melee/pl/player.c::Player_80031AD0
     Fighter_GObj* follower_fighters[MSL_CORE_MAX_PLAYERS];
-    Ground stage_ground[MSL_CORE_STAGE_GROUND_CAPACITY];
+    Ground* stage_ground;
+    uint8_t stage_ground_capacity;
     uint8_t stage_ground_used[MSL_CORE_STAGE_GROUND_CAPACITY];
     StageData* stage_data;
     uint8_t source_slots[MSL_CORE_MAX_PLAYERS];

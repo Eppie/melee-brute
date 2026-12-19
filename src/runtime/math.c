@@ -280,7 +280,7 @@ float atanf(float x)
 
     {
         float result_squared = result * result;
-        lookup_ptr = &msl_atanf_lookup[lookup_index];
+        // The unreduced case uses index -1 plus the table offsets below.
 
         // clang-format off
         result = result *
@@ -299,8 +299,8 @@ float atanf(float x)
             ) + result;
         // clang-format on
 
-        result += lookup_ptr[27];
-        result += lookup_ptr[20];
+        result += msl_atanf_lookup[lookup_index + 27];
+        result += msl_atanf_lookup[lookup_index + 20];
     }
 
     if (x_ge_ratio) {
