@@ -118,9 +118,11 @@ void itKyasarinegg_UnkMotion1_Phys(Item_GObj* gobj)
     it_80274658(gobj, it_804D6D28->x68_float);
 }
 
+// GALE01 802EFD64 and 802EFE08 both leave the helper result in r3.
+// Returning it determines when the item is removed.
 int itKyasarinegg_UnkMotion1_Coll(Item_GObj* gobj)
 {
-    it_8026DFB0(gobj);
+    return it_8026DFB0(gobj);
 }
 
 void it_802EFD84(Item_GObj* gobj)
@@ -140,7 +142,7 @@ void it_802EFD84(Item_GObj* gobj)
 
 bool itKyasarinegg_UnkMotion4_Anim(Item_GObj* gobj)
 {
-    it_802751D8(gobj);
+    return it_802751D8(gobj);
 }
 
 inline bool it_damage_inline(Item_GObj* gobj)
