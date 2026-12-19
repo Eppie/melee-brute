@@ -1582,12 +1582,13 @@ void grMuteCity_801F1A34(HSD_GObj* arg0, Ground_GObj* arg1)
         PSVECCrossProduct(&spB4, &sp90, &spA8);
         lbVector_Normalize(&spA8);
 
+        const f32 t = grMc_8049F4B8[car_idx].xC;
         car_pos.x = (3.0 * sp90.x) +
-                    (((spC0.x - spCC.x) * grMc_8049F4B8[car_idx].xC) + spCC.x);
+                    __fmadds(spC0.x - spCC.x, t, spCC.x);
         car_pos.y = (3.0 * sp90.y) +
-                    (((spC0.y - spCC.y) * grMc_8049F4B8[car_idx].xC) + spCC.y);
+                    __fmadds(spC0.y - spCC.y, t, spCC.y);
         car_pos.z = (3.0 * sp90.z) +
-                    (((spC0.z - spCC.z) * grMc_8049F4B8[car_idx].xC) + spCC.z);
+                    __fmadds(spC0.z - spCC.z, t, spCC.z);
         grMc_8049F4B8[car_idx].pos = car_pos;
 
         HSD_JObjSetTranslate(jobj, &car_pos);

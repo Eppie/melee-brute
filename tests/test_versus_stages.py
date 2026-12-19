@@ -170,3 +170,12 @@ def test_peachs_castle_switch_appears_after_the_last_blink():
     after = _fox_marth_frame(msl.Stage.PEACHS_CASTLE, 793)["items"]
     switch = after[(after["exists"] != 0) & (after["type"] == 160)]
     assert len(switch) == 1 and switch[0]["pos_x"] == 72
+
+
+def test_mute_city_car_follows_the_track_and_its_normal():
+    for tick, x, y in [(1298, -40.554290771484375, 4.096368789672852),
+                       (1303, -40.677947998046875, 3.9642014503479004)]:
+        items = _fox_marth_frame(msl.Stage.MUTE_CITY, tick)["items"]
+        car = items[(items["exists"] != 0) & (items["spawn_id"] == 4)]
+        assert len(car) == 1 and car[0]["type"] == 160
+        assert (car[0]["pos_x"], car[0]["pos_y"]) == (np.float32(x), np.float32(y))

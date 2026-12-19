@@ -75,17 +75,23 @@ void lbShadow_8000E9F0(Vec3* p, HSD_Spline* spline, f32 u)
         f32 tension = spline->tension;
         f32 car1, car0, car3, car2;
         cp = &spline->cv[idx];
-        car0 = tension * (((-3.0F * u2) + (4.0F * t)) - 1.0F);
-        car1 = (3.0F * (2.0F - tension) * u2) + (2.0F * (tension - 3.0F) * t);
-        car2 = tension + ((3.0F * (tension - 2.0F) * u2) +
-                          (2.0F * -((2.0F * tension) - 3.0F) * t));
-        car3 = tension * ((3.0F * u2) - (2.0F * t));
-        p->x = (cp[3].x * car3) +
-               ((cp[2].x * car2) + ((cp[0].x * car0) + (cp[1].x * car1)));
-        p->y = (cp[3].y * car3) +
-               ((cp[2].y * car2) + ((cp[0].y * car0) + (cp[1].y * car1)));
-        p->z = (cp[3].z * car3) +
-               ((cp[2].z * car2) + ((cp[0].z * car0) + (cp[1].z * car1)));
+        // 8000ECA8..8000ED48. Mute City uses this cardinal tangent
+        // to place cars a fixed distance above the track.
+        car0 = tension * (__fmadds(-3.0F, u2, 4.0F * t) - 1.0F);
+        car1 = __fmadds(3.0F * (2.0F - tension), u2,
+                        2.0F * (tension - 3.0F) * t);
+        car2 = tension + __fmadds(3.0F * (tension - 2.0F), u2,
+                                  2.0F * (3.0F - 2.0F * tension) * t);
+        car3 = tension * __fmadds(3.0F, u2, -2.0F * t);
+        p->x = __fmadds(cp[3].x, car3,
+                        __fmadds(cp[2].x, car2,
+                                 __fmadds(cp[0].x, car0, cp[1].x * car1)));
+        p->y = __fmadds(cp[3].y, car3,
+                        __fmadds(cp[2].y, car2,
+                                 __fmadds(cp[0].y, car0, cp[1].y * car1)));
+        p->z = __fmadds(cp[3].z, car3,
+                        __fmadds(cp[2].z, car2,
+                                 __fmadds(cp[0].z, car0, cp[1].z * car1)));
         break;
     }
     }
