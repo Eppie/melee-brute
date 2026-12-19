@@ -52,10 +52,6 @@
 #include <melee/gr/grshrineroute.h>
 #include <melee/gr/grzebes.h>
 
-#ifdef MSL_CORE_HOSTED
-extern bool msl_core_freezes_dead_up_fall_physics(void);
-#endif
-
 // Match setup supplies this value from StageInfo; keep that existing owner.
 #ifdef MSL_CORE_HOSTED
 #define MSL_CAMERA_STAGE_FOV (stage_info.cam_info.cam_vertical_tilt)
@@ -1472,17 +1468,9 @@ void Camera_8002B3D4(void* arg0)
         Camera_80029CF8(&bounds, &cm_80452C68.transform);
         Camera_8002A768(&cm_80452C68.transform, 0);
     }
-#ifdef MSL_CORE_HOSTED
-    // Slippi's FreezeDeadUpFallPhysics patch removes the only gameplay
-    // consumer of the separately maintained DeadUp render transform. Do not
-    // run a duplicate complete camera-bounds/smoothing pipeline for matches
-    // carrying that capability. Offline retail keeps the source copy owner.
-    // refs/melee/src/melee/cm/camera.c::{Camera_8002B3D4,
-    //   Camera_800310B8}
-    // refs/slippi-ssbm-asm/Online/Core/FreezeDeadUpFallPhysics/
-    //   UpdateModelPos.asm
-    if (!msl_core_freezes_dead_up_fall_physics())
-#endif
+    // Both passes call Camera_8002928C. Its countdown determines when
+    // an item re-enters the camera bounds, even when Slippi disables
+    // DeadUpFall physics and the copied transform is never drawn.
     {
         Camera_8002958C(&sp2C, &cm_80452C68.transform_copy);
         cm_80452C68.transform_copy.target_fov = MSL_CAMERA_STAGE_FOV;
@@ -1524,9 +1512,6 @@ void Camera_8002B3D4(void* arg0)
                     Stage_GetCamTrackSmooth());
     Camera_80029C88(&bounds, &cm_80452C68.transform,
                     Stage_GetCamTrackSmooth());
-#ifdef MSL_CORE_HOSTED
-    if (!msl_core_freezes_dead_up_fall_physics())
-#endif
     {
         Camera_80029AAC(&sp2C, &cm_80452C68.transform_copy,
                         Stage_GetCamTrackSmooth());
