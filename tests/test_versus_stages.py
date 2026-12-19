@@ -32,10 +32,10 @@ def test_venom_background_joints_survive_animation_and_restore():
         assert np.isfinite(first["slots"]["pos_y"][:2]).all()
 
 
-def _fox_marth_trace(stage, frames):
+def _fox_marth_trace(stage, frames, seed=671513):
     """Replay two independently generated input streams from the countdown."""
     config = msl.MatchConfig(
-        stage=stage, seed=671513, playback_spawn=True, ucf_cardinals_1_0_enabled=False,
+        stage=stage, seed=seed, playback_spawn=True, ucf_cardinals_1_0_enabled=False,
         players=(msl.PlayerConfig(msl.Character.FOX), msl.PlayerConfig(msl.Character.MARTH)),
     )
     with msl.EnvBatch(1, length=2, action_format="raw", data_dir=DATA,
@@ -131,3 +131,11 @@ def test_mute_city_moving_track_height():
 def test_brinstar_landing_on_the_bubble_floor():
     fox, _ = _fox_marth_trace(msl.Stage.BRINSTAR, 467)
     assert fox["pos_y"] == np.float32(2.682157516479492)
+
+
+def test_green_greens_full_column_excludes_its_side_from_block_drops():
+    # The next falling block intercepts Marth's up special one frame later
+    # than it would if a full stack only disqualified its own column.
+    _, marth = _fox_marth_trace(msl.Stage.GREEN_GREENS, 2131, seed=478932)
+    assert marth["pos_y"] == np.float32(34.6992073059082)
+    assert marth["hitlag"] == 5

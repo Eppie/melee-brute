@@ -1256,8 +1256,8 @@ void grGreens_802166C4(Ground_GObj* gobj)
 
     if (gp->gv.greens.xC-- < 0) {
         u8 weights[6];
-        bool left_has_nonzero;
-        bool right_has_nonzero;
+        bool left_available;
+        bool right_available;
         int choice = -1;
 
         for (col = 0; col < 6; col++) {
@@ -1288,16 +1288,17 @@ void grGreens_802166C4(Ground_GObj* gobj)
             }
         }
 
-        left_has_nonzero =
-            weights[0] != 0 || weights[1] != 0 || weights[2] != 0;
-        right_has_nonzero =
-            weights[3] != 0 || weights[4] != 0 || weights[5] != 0;
+        // A zero weight closes that whole three-column side to new blocks.
+        left_available =
+            weights[0] != 0 && weights[1] != 0 && weights[2] != 0;
+        right_available =
+            weights[3] != 0 && weights[4] != 0 && weights[5] != 0;
 
-        if (left_has_nonzero) {
+        if (left_available) {
             int total;
             int pick;
 
-            if (right_has_nonzero) {
+            if (right_available) {
                 total = weights[0] + weights[1] + weights[2] + weights[3] +
                         weights[4] + weights[5];
                 pick = total != 0 ? HSD_Randi(total) : 0;
@@ -1345,7 +1346,7 @@ void grGreens_802166C4(Ground_GObj* gobj)
                 }
                 HSD_ASSERT(1702, choice < 3);
             }
-        } else if (right_has_nonzero) {
+        } else if (right_available) {
             int total = weights[3] + weights[4] + weights[5];
             int pick = total != 0 ? HSD_Randi(total) : 0;
 
