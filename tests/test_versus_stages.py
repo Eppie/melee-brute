@@ -97,3 +97,11 @@ def test_green_greens_wind_stops_at_the_duration_limit():
 def test_mushroom_kingdom_brick_respawns_before_marths_attack():
     _, marth = _fox_marth_trace(msl.Stage.MUSHROOM_KINGDOM, 555)
     assert (marth["action_id"], marth["hitlag"]) == (68, 6)
+
+
+def test_great_bay_tingle_platform_follows_the_balloon():
+    # Without the synthetic ground actor, Marth lands on a stationary
+    # collision line at the origin while he should still be airborne.
+    _, marth = _fox_marth_trace(msl.Stage.GREAT_BAY, 810)
+    assert (marth["action_id"], marth["jumps_left"]) == (67, 1)
+    assert marth["pos_y"] == np.float32(11.806135177612305)

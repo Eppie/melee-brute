@@ -609,10 +609,10 @@ void grGreatBay_801F5914(Ground* arg0, s32 arg1, CollData* arg2, s32 arg3,
 
     temp_r0 = arg2->x34_flags.b1234;
     if (temp_r0 == 1 || (s32) temp_r0 == 2 || temp_r0 == 3) {
-        arg0->gv.greatbay.xD4 =
+        arg0->gv.greatbay4.xD4 =
             ((u32) arg2->env_flags & Collide_LedgeGrabMask);
-        arg0->gv.greatbay.xD8 += 1;
-        arg0->gv.greatbay.xE0 += arg3 / 100.0f;
+        arg0->gv.greatbay4.xD8 += 1;
+        arg0->gv.greatbay4.xE0 += arg3 / 100.0f;
     }
 }
 

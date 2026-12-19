@@ -1309,6 +1309,7 @@ static int match_construct(MslCoreMatch* match,
         const UnkStageDat* map = msl_core_ground_state()->dat_files[0].unk4;
         int capacity = map->unkC;
         switch (spec->internal_id) {
+        case GREATBAY: // Tingle uses a synthetic map after the ten archive maps
         case INISHIE2: // Birdo uses map 15 in addition to the main maps
             capacity++;
             break;
