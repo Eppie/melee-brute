@@ -47,7 +47,7 @@
 /* 1FC110 */ void grInishie1_801FC110(HSD_GObj*);
 /* 1FC4A0 */ void grInishie1_801FC4A0(HSD_GObj*);
 /* 1FC664 */ void grInishie1_801FC664(HSD_GObj*);
-/* 1FC9AC */ void fn_801FC9AC(Ground*, s32, s32, s32, enum mpLib_GroundEnum);
+/* 1FC9AC */ void fn_801FC9AC(Ground*, s32, CollData*, s32, enum mpLib_GroundEnum, float);
 /* 1FCAAC */ bool grInishie1_801FCAAC(int);
 /* 1FCB10 */ void grInishie1_801FCB10(HSD_GObj*);
 /* 1FCBB0 */ DynamicsDesc* grInishie1_801FCBB0(enum_t);

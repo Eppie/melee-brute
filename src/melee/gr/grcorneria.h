@@ -1,15 +1,8 @@
 #ifndef GALE01_1DCCFC
 #define GALE01_1DCCFC
 
-#include "types.h"
-
-#include <placeholder.h>
-#include <platform.h>
-
-#include "gr/forward.h"
+#include "gr/types.h"
 #include "it/forward.h"
-#include "lb/forward.h"
-#include <baselib/forward.h>
 
 /* 1DCCFC */ void grCorneria_801DCCFC(void);
 /* 1DCE1C */ void grCorneria_801DCE1C(void);
@@ -43,7 +36,6 @@
 /* 1DF8D0 */ void grCorneria_801DF8D0(Ground_GObj*);
 /* 1DFBC4 */ bool grCorneria_801DFBC4(Ground_GObj*);
 /* 1DFBCC */ void grCorneria_801DFBCC(Ground_GObj*);
-/* 1DFBF0 */ void grCorneria_801DFBF0(Ground_GObj*);
 /* 1DFC1C */ bool grCorneria_801DFC1C(Ground_GObj*);
 /* 1DFC2C */ void grCorneria_801DFC2C(Ground_GObj*);
 /* 1DFC90 */ bool grCorneria_801DFC90(Ground_GObj*);
@@ -54,10 +46,10 @@
 /* 1E0140 */ void grCorneria_801E0140(Ground_GObj*);
 /* 1E01A0 */ bool grCorneria_801E01A0(Ground_GObj*);
 /* 1E01A8 */ void grCorneria_801E01A8(Ground_GObj*);
-/* 1E03C8 */ void grCorneria_801E03C8(Ground_GObj*, int);
+/* 1E03C8 */ UNK_T grCorneria_801E03C8(Ground_GObj*, int);
 /* 1E0678 */ void grCorneria_801E0678(void);
 /* 1E08CC */ int grCorneria_801E08CC(void);
-/* 1E0A74 */ int grCorneria_801E0A74(f32*);
+/* 1E0A74 */ int grCorneria_801E0A74(const f32*);
 /* 1E0C3C */ void grCorneria_801E0C3C(Ground_GObj*);
 /* 1E0D28 */ bool grCorneria_801E0D28(Ground_GObj*);
 /* 1E0D30 */ void grCorneria_801E0D30(Ground_GObj*);
@@ -81,11 +73,12 @@
 /* 1E2228 */ void grCorneria_801E2228(Ground_GObj*);
 /* 1E2454 */ HSD_Generator* grCorneria_801E2454(Vec3*, s32);
 /* 1E2480 */ HSD_Generator* grCorneria_801E2480(Vec3*, s32);
-/* 1E24AC */ void smashTaunt_801E24AC(Ground_GObj*, int);
+/* 1E24AC */ void smashTaunt_801E24AC(Ground_GObj*, intptr_t);
 /* 1E2550 */ void smashTaunt_801E2550(Ground_GObj*,
                                       struct grSmashTaunt_GroundVars*);
 /* 1E2598 */ s32 grCorneria_801E2598(u32, u32);
-/* 1E25C4 */ void grCorneria_801E25C4(HSD_GObj*, void*, int, int, int);
+/* 1E25C4 */ void
+grCorneria_801E25C4(HSD_GObj*, struct grSmashTaunt_GroundVars*, int, int, int);
 /* 1E2738 */ void grCorneria_801E2738(HSD_GObj*, void*, u32, u32);
 /* 1E277C */ void grCorneria_801E277C(Ground_GObj*,
                                       struct grSmashTaunt_GroundVars*);
@@ -101,5 +94,40 @@
 /* 1E2EE4 */ DynamicsDesc* grCorneria_801E2EE4(enum_t);
 /* 1E2EEC */ bool grCorneria_801E2EEC(Vec3*, int, HSD_JObj*);
 /* 1E2FCC */ f32 grCorneria_801E2FCC(void);
+/* 3E1F08 */ extern StageData grCn_803E1F08;
+
+typedef struct grCorneria_YakumonoParam {
+    /* 0x00 */ f32 x0;
+    /* 0x04 */ f32 x4;
+    /* 0x08 */ f32 x8;
+    /* 0x0C */ f32 xC;
+    /* 0x10 */ f32 x10;
+    /* 0x14 */ f32 x14;
+    /* 0x18 */ f32 x18;
+    /* 0x1C */ f32 x1C;
+    /* 0x20 */ f32 x20;
+    /* 0x24 */ f32 x24;
+    /* 0x28 */ f32 x28;
+    /* 0x2C */ f32 x2C;
+    /* 0x30 */ f32 x30;
+    /* 0x34 */ f32 x34;
+    /* 0x38 */ f32 x38;
+    /* 0x3C */ f32 x3C;
+    /* 0x40 */ f32 x40;
+    /* 0x44 */ f32 x44;
+    /* 0x48 */ f32 x48;
+    /* 0x4C */ f32 x4C;
+    /* 0x50 */ u8 pad50[0x18];
+    /* 0x68 */ f32 x68;
+    /* 0x6C */ u8 pad6C[0x4];
+    /* 0x70 */ f32 x70;
+    /* 0x74 */ s32 x74;
+    /* 0x78 */ s32 x78;
+    /* 0x7C */ s32 x7C;
+    /* 0x80 */ s32 x80;
+    /* 0x84 */ union ColorOverlay_x8_t*
+        x84;
+    /* 0x88 */ f32 x88;
+} grCorneria_YakumonoParam;
 
 #endif
