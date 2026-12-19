@@ -2324,34 +2324,27 @@ static inline void animate_node(MslFighterPoseJoint* node)
 }
 
 #if defined(MSL_CORE_NATIVE) && !defined(MSL_CORE_WASM)
-// Clearing quaternion mode dirties every classical joint before this
-// animation pass. In an unconstrained tree, inactive parts then have
-// neither a dependency check nor a reference animation to process.
+// In an unconstrained classical tree a joint only needs its own flags
+// and its ancestors ready. Clear quaternion mode in preorder as we
+// animate, keeping end callbacks after the entire tree.
 bool msl_fighter_pose_animate_unblended(HSD_JObj* root)
 {
     MslFighterPoseJoint* first = pose_joint(root);
     if (first == NULL || first->parent_index != UINT16_MAX ||
-        first->root_mixed_scale || first->root_has_constraints ||
-        first->tree_count > MSL_FIGHTER_POSE_JOINTS_PER_PLAYER)
+        first->root_mixed_scale || first->root_has_constraints)
     {
         return false;
     }
     MslFighterPoseJoint* end = first + first->tree_count;
-    MslFighterPoseJoint* active[MSL_FIGHTER_POSE_JOINTS_PER_PLAYER];
-    unsigned n = 0;
+    HSD_AObjInitEndCallBack();
     for (MslFighterPoseJoint* node = first; node < end; ++node) {
         HSD_JObj* joint = node->joint;
         joint->flags = (joint->flags & ~JOBJ_USE_QUATERNION) | JOBJ_MTX_DIRTY;
         bool enabled = !(node->part_anim_flags &
                          (MSL_FIGHTER_POSE_PART_FLAG_B0 |
                           MSL_FIGHTER_POSE_PART_FLAG_B5));
-        active[n] = node;
-        n += enabled & !(node->flags & AOBJ_NO_ANIM);
-    }
-    HSD_AObjInitEndCallBack();
-    for (unsigned i = 0; i < n; ++i) {
-        if (!advance_sample(active[i])) {
-            interpret_joint(active[i]);
+        if ((enabled & !(node->flags & AOBJ_NO_ANIM)) && !advance_sample(node)) {
+            interpret_joint(node);
         }
     }
     HSD_AObjInvokeCallBacks();
