@@ -194,11 +194,10 @@ void grFourside_801F30A0(Ground* unusedr3, s32 unusedr4, CollData* r5,
     PAD_STACK(3 * 4);
 
     gobj = Ground_801C2BA4(5);
-    val = M2C_FIELD(r5, u8*, 0x34);
+    val = r5->x34_flags.b1234;
     gp = GET_GROUND(gobj);
-    val = ((val >> 3) & 0xF);
     if (val == 1) {
-        gp->gv.fourside2.x8 += 1;
+        gp->gv.foursideUfo.x8 += 1;
     }
 }
 
@@ -405,7 +404,7 @@ void grFourside_801F37FC(Ground_GObj* gobj)
     HSD_JObj* jobj = gobj->hsd_obj;
     Ground_801C2ED0(jobj, gp->map_id);
     new_var = grFs_804D69D8->ufo_wait;
-    gp->gv.foursideCrane.x4 = new_var;
+    gp->gv.foursideUfo.x4 = new_var;
     gp->gv.foursideUfo.x0 = 0;
     gp->gv.foursideUfo.x1 = 0xff;
     gp->gv.foursideUfo.x8 = 0;

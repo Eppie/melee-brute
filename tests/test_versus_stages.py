@@ -79,3 +79,10 @@ def test_mushroom_kingdom_ii_carpet_catches_fox():
     assert (fox["action_id"], fox["jumps_left"]) == (18, 2)
     assert fox["pos_x"] == np.float32(57.6473388671875)
     assert fox["pos_y"] == np.float32(50.55279541015625)
+
+
+def test_fourside_ufo_arrives_after_rooftop_contacts():
+    # Fox lands on the UFO while using his up special.
+    fox, _ = _fox_marth_trace(msl.Stage.FOURSIDE, 1939)
+    assert (fox["action_id"], fox["jumps_left"]) == (43, 2)
+    assert fox["pos_y"] == np.float32(72.77310180664062)
