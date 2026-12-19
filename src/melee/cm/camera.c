@@ -971,7 +971,7 @@ void Camera_8002A28C(CameraBounds* arg0)
 
 /// @note doesnt check all stages...
 /// probably was a bandaid for problem stages
-inline float get_stage_floor_height(InternalStageId stage_id)
+static inline float get_stage_floor_height(InternalStageId stage_id)
 {
     float height = -F32_MAX;
     switch (stage_id) {
@@ -987,12 +987,14 @@ inline float get_stage_floor_height(InternalStageId stage_id)
     case GARDEN:
         height = grGarden_80203624();
         break;
+#ifndef MSL_CORE_HOSTED
     case KINOKOROUTE:
         height = grShrineRoute_802087B0();
         break;
     case HOMERUN:
         height = grHomeRun_8021EF10();
         break;
+#endif
     }
     return height;
 }
@@ -1328,27 +1330,7 @@ void Camera_8002AF68(HSD_CObj* cobj, CameraTransformState* transform)
     vec.x += cm_80452C68.translation.x;
     vec.y += cm_80452C68.translation.y;
 
-    eye_y_bound = -3.4028235e38f;
-    switch (stage_info.internal_stage_id) {
-    case CASTLE:
-        eye_y_bound = grCastle_801D0FF0();
-        break;
-    case CORNERIA:
-        eye_y_bound = grCorneria_801E2FCC();
-        break;
-    case ZEBES:
-        eye_y_bound = grZebes_801DCCC8();
-        break;
-    case GARDEN:
-        eye_y_bound = grGarden_80203624();
-        break;
-    case KINOKOROUTE:
-        eye_y_bound = grShrineRoute_802087B0();
-        break;
-    case HOMERUN:
-        eye_y_bound = grHomeRun_8021EF10();
-        break;
-    }
+    eye_y_bound = get_stage_floor_height(stage_info.internal_stage_id);
     if (vec.y < eye_y_bound) {
         vec.y = eye_y_bound;
     }
@@ -4614,19 +4596,32 @@ void Camera_GetTransformInterest(Vec* arg0)
     *arg0 = cm_80452C68.transform.interest;
 }
 
+// Camera_8002AF68 clamps the eye after applying camera shake. The
+// interest point is translated but remains independent of the floor.
+static void msl_camera_render_transform(const CameraTransformState* transform,
+                                        Vec3* position, Vec3* interest, float* fov)
+{
+    float floor_y = get_stage_floor_height(stage_info.internal_stage_id);
+    *position = transform->position;
+    position->x += cm_80452C68.translation.x;
+    position->y += cm_80452C68.translation.y;
+    if (position->y < floor_y) {
+        position->y = floor_y;
+    }
+    *interest = transform->interest;
+    interest->x += cm_80452C68.translation.x;
+    interest->y += cm_80452C68.translation.y;
+    *fov = transform->fov;
+}
+
 // Headless projection accessor for the exact CObj transform published by
 // Camera_8002AF68. Camera_GetTransform{Position,Interest} intentionally omit
 // the per-frame quake translation and retain their retail semantics.
 void msl_camera_get_render_transform(Vec3* position, Vec3* interest,
                                      float* fov)
 {
-    *position = cm_80452C68.transform.position;
-    position->x += cm_80452C68.translation.x;
-    position->y += cm_80452C68.translation.y;
-    *interest = cm_80452C68.transform.interest;
-    interest->x += cm_80452C68.translation.x;
-    interest->y += cm_80452C68.translation.y;
-    *fov = cm_80452C68.transform.fov;
+    msl_camera_render_transform(&cm_80452C68.transform, position,
+                                interest, fov);
 }
 
 // Camera_800310B8 forces the separately maintained transform_copy CObj
@@ -4634,13 +4629,8 @@ void msl_camera_get_render_transform(Vec3* position, Vec3* interest,
 void msl_camera_get_deadup_render_transform(Vec3* position, Vec3* interest,
                                             float* fov)
 {
-    *position = cm_80452C68.transform_copy.position;
-    position->x += cm_80452C68.translation.x;
-    position->y += cm_80452C68.translation.y;
-    *interest = cm_80452C68.transform_copy.interest;
-    interest->x += cm_80452C68.translation.x;
-    interest->y += cm_80452C68.translation.y;
-    *fov = cm_80452C68.transform_copy.fov;
+    msl_camera_render_transform(&cm_80452C68.transform_copy, position,
+                                interest, fov);
 }
 
 static inline void compute_edge(Vec3* forward, Vec3* eye_pos, f32 fov,
