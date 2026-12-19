@@ -160,22 +160,20 @@ float acosf(float x)
 
 float asinf(float x)
 {
-    return atanf(x * lbRefract_80022DF8(-(x * x - 1.0f)));
+    return atanf(x * lbRefract_80022DF8(__fnmsubs(x, x, 1.0f)));
 }
 
 static inline float lbRefract_80022DF8(float x)
 {
     if (x > 0.0f) {
-#ifdef MSL_CORE_NATIVE
-        return 1.0F / sqrtf(x);
-#else
-        float guess;
-        guess = __frsqrte(x);
-        guess = 0.5f * guess * (3.0f - guess * guess * x);
-        guess = 0.5f * guess * (3.0f - guess * guess * x);
-        guess = 0.5f * guess * (3.0f - guess * guess * x);
+        // GALE01 80022E04..80022E40 rounds the estimate to single,
+        // then refines it with three fused residuals. Stage rotations
+        // retain these low bits when a carried item detaches.
+        float guess = (float) __frsqrte(x);
+        for (int i = 0; i < 3; ++i) {
+            guess = 0.5f * guess * __fnmsubs(x, guess * guess, 3.0f);
+        }
         return guess;
-#endif
     }
 
     if (x) {
