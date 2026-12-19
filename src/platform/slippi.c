@@ -1,4 +1,7 @@
 #include "platform/slippi.h"
+#include "api.h"
+#include "runtime/match.h"
+#include <baselib/controller.h>
 
 #include "runtime/wire.h"
 
@@ -9,6 +12,12 @@
 #include <ft/types.h>
 
 static _Thread_local MslCoreSlippiState* msl_bound_slippi_state;
+static _Thread_local MslReplayPreFrame* msl_recording_frame;
+
+void msl_slippi_record_into(MslReplayPreFrame* output)
+{
+    msl_recording_frame = output;
+}
 
 // refs/slippi-ssbm-asm/Recording/GetLCancelStatus/GetLCancelStatus.asm
 void msl_slippi_state_bind(MslCoreSlippiState* state)
@@ -120,6 +129,44 @@ void msl_slippi_apply_cpu_input(struct Fighter* fp)
     // Slippi playback itself only restores RNG when resync is enabled.
     *seed_ptr = input->random_seed;
     input->valid = 0;
+}
+
+void msl_slippi_pre_frame(struct Fighter* fp)
+{
+    MslReplayPreFighter* out;
+    msl_slippi_apply_cpu_input(fp);
+    if (msl_recording_frame == NULL || fp->player_id >= MSL_MAX_PLAYERS) {
+        return;
+    }
+    // Recording/SendGamePreFrame.asm snapshots these fields before held
+    // inputs become new button presses (Fighter_Spaghetti_8006AD10_Inner1).
+    out = (fp->x221F_b4 && fp->kind == FTKIND_NANA)
+        ? &msl_recording_frame->followers[fp->player_id]
+        : &msl_recording_frame->leaders[fp->player_id];
+    out->present = 1;
+    out->random_seed = *seed_ptr;
+    out->action_id = fp->motion_id;
+    out->pos_x = fp->cur_pos.x;
+    out->pos_y = fp->cur_pos.y;
+    out->facing = fp->facing_dir;
+    out->percent = fp->dmg.x1830_percent;
+    out->stick_x = fp->input.lstick.x;
+    out->stick_y = fp->input.lstick.y;
+    out->cstick_x = fp->input.cstick.x;
+    out->cstick_y = fp->input.cstick.y;
+    out->trigger = fp->input.x650;
+    out->buttons = fp->input.held_inputs;
+    {
+        const HSD_PadStatus* pad = &HSD_PadGameStatus[fp->player_id];
+        const MslCoreUcfPadBuffer* raw = msl_ucf_pad_for_slot(fp->player_id);
+        out->physical_buttons = (u16) pad->button;
+        out->physical_l = pad->nml_analogL;
+        out->physical_r = pad->nml_analogR;
+        out->raw_x = raw->pending_x;
+        out->raw_y = raw->pending_y;
+        out->raw_cx = raw->pending_cx;
+        out->raw_cy = raw->pending_cy;
+    }
 }
 
 static MslCoreSlippiFighterState* find_state(const struct Fighter* fp,

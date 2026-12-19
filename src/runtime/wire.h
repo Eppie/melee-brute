@@ -138,7 +138,8 @@ typedef struct MslCoreMatchConfig {
     // Bit 0: Slippi 3.18+ FoD platform events; bit 1: Dream Land Whispy
     // direction events. A present stream is authoritative even on frames with
     // no event, where the last published value remains active.
-    uint8_t stage_event_streams;
+    // Bit 2 enables the live Stadium controller, independent of replay streams.
+    uint8_t stage_flags;
     // Online/Core/WhispyBlowDirFix excludes death animations from the vote.
     uint8_t whispy_dead_fighter_fix;
     // MSL_PATCH_* capabilities from the replay code list.
@@ -149,6 +150,14 @@ typedef struct MslCoreMatchConfig {
 enum {
     // External/Frozen All/Core/2.asm: nop the call at 0x8021AAE4.
     MSL_PATCH_FD_BACKGROUND_FROZEN = 1 << 0,
+    // Common/Preload Stadium Transformations/Core.
+    MSL_PATCH_STADIUM_PRELOAD = 1 << 1,
+    // Playback/Core/RestoreGameFrame.asm, first frame only, even with resync off.
+    MSL_PATCH_PLAYBACK_SPAWN = 1 << 2,
+};
+
+enum {
+    MSL_STAGE_STADIUM_TRANSFORMATIONS = 1 << 2,
 };
 
 enum {

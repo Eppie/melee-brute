@@ -9,6 +9,15 @@
 typedef struct MslCoreGameData MslCoreGameData;
 typedef struct MslCoreBatch MslCoreBatch;
 typedef MslCoreCompare MslCoreState;
+struct MslReplayPreFrame;
+struct MslHitCredit;
+struct MslDamageHit;
+void msl_core_batch_record_damage_hits(MslCoreBatch* batch, struct MslDamageHit* output);
+struct MslItemHit;
+void msl_core_batch_record_item_hits(MslCoreBatch* batch, struct MslItemHit* output);
+struct MslThrowDI;
+void msl_core_batch_record_throw_di(MslCoreBatch* batch, struct MslThrowDI* output);
+void msl_core_batch_record_pre_frames(MslCoreBatch* batch, struct MslReplayPreFrame* frames);
 
 typedef enum MslCoreResult {
     MSL_CORE_OK = 0,
@@ -17,6 +26,10 @@ typedef enum MslCoreResult {
     MSL_CORE_INVALID_STATE = 3,
     MSL_CORE_INCOMPATIBLE = 4,
 } MslCoreResult;
+MslCoreResult msl_core_batch_hit_credit(const MslCoreBatch* batch, struct MslHitCredit* output);
+
+// Shared by the public API and the single-match simulation benchmark.
+int msl_core_translate_config(const MslMatchConfig* source, MslCoreMatchConfig* target);
 
 MslCoreResult msl_core_game_data_create(
     const char* data_root, MslCoreGameData** out_game_data);

@@ -4,6 +4,73 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(__linux__) && !defined(MSL_CORE_WASM)
+// Compare a long-lived worker with independent forward play. Change the
+// source configuration as well as the frame to exercise relocation into an
+// already protected arena and updates to the viewpoint and match timer.
+static int msl_test_forks(MslBatch* batch, MslMatchConfig configs[2]) {
+  MslBrute* brute = NULL;
+  MslObservation obs[2];
+  MslTerminal ends[2];
+  MslInput pads[2] = {0};
+  const uint8_t reset_source[] = {1, 0};
+  const uint32_t zero = 0, one = 1;
+  uint64_t before[2], after[2];
+  int result = -1;
+
+  if (msl_batch_reset(batch, configs, NULL, obs) != MSL_OK ||
+      msl_brute_create(batch, 1, 2, &brute) != MSL_OK ||
+      msl_brute_fork(brute, batch, 0, batch, 1) != MSL_INVALID_ARGUMENT ||
+      msl_brute_fork(brute, batch, 1, batch, 1) != MSL_INVALID_ARGUMENT ||
+      msl_brute_fork(brute, batch, 1, batch, 2) != MSL_INVALID_ARGUMENT) {
+    goto done;
+  }
+  for (int turn = 0; turn < 12; ++turn) {
+    if (turn == 6) {
+      configs[0].stage = MSL_STAGE_POKEMON_STADIUM;
+      configs[0].stadium_transformations = 1;
+      configs[0].players[0].character = MSL_CHARACTER_MARTH;
+      configs[0].viewpoint_player = 0;
+      configs[0].max_frame = 126;
+      if (msl_batch_reset(batch, configs, reset_source, obs) != MSL_OK) {
+        goto done;
+      }
+    }
+    if (msl_brute_checkpoint(brute, 1) != MSL_OK ||
+        msl_brute_fork(brute, batch, 1, batch, 0) != MSL_OK ||
+        msl_brute_rollback(brute, 1) != MSL_INVALID_STATE ||
+        msl_brute_hash(brute, before) != MSL_OK) {
+      goto done;
+    }
+    for (int frame = 0; frame < 42; ++frame) {
+      pads[0].players[0].main_x = (turn & 1) ? 80 : -80;
+      pads[0].players[1].buttons = frame % 7 == 0 ? MSL_BUTTON_A : 0;
+      pads[1] = pads[0];
+      if (msl_batch_step(batch, pads, obs, ends) != MSL_OK ||
+          memcmp(obs, obs + 1, sizeof(obs[0])) != 0 ||
+          memcmp(ends, ends + 1, sizeof(ends[0])) != 0) {
+        goto done;
+      }
+    }
+    if (msl_brute_rollback(brute, 0) != MSL_OK || msl_brute_hash(brute, after) != MSL_OK ||
+        memcmp(before, after, sizeof(before)) != 0) {
+      goto done;
+    }
+  }
+  if (msl_brute_open(brute) != MSL_OK ||
+      msl_brute_fork(brute, batch, 1, batch, 0) != MSL_INVALID_STATE ||
+      msl_batch_copy(batch, batch, &one, &zero, 1) != MSL_OK ||
+      msl_brute_reset(brute) != MSL_OK ||
+      msl_brute_fork(brute, batch, 1, batch, 0) != MSL_OK) {
+    goto done;
+  }
+  result = 0;
+done:
+  msl_brute_destroy(brute);
+  return result;
+}
+#endif
+
 int main(int argc, char** argv) {
   enum { BATCH_SIZE = 2 };
   MslBatch* batch = NULL;
@@ -135,6 +202,12 @@ int main(int argc, char** argv) {
     }
   }
 
+#if defined(__linux__) && !defined(MSL_CORE_WASM)
+  phase = "persistent forks";
+  if (msl_test_forks(batch, configs) != 0) {
+    goto done;
+  }
+#endif
   result = 0;
 
 done:

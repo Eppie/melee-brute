@@ -199,6 +199,11 @@ void msl_core_apply_team_stock_steal(void)
     }
 }
 
+const MslCoreUcfPadBuffer* msl_ucf_pad_for_slot(int slot)
+{
+    return &msl_ucf_pad[slot];
+}
+
 void msl_ucf_seed_pad(int slot, s8 raw_x, s8 raw_y, s8 raw_cx, s8 raw_cy)
 {
     MslCoreUcfPadBuffer* buffer = &msl_ucf_pad[slot];

@@ -53,6 +53,7 @@
 #include <Runtime/runtime.h>
 #ifdef MSL_CORE_HOSTED
 #include <runtime/context.h>
+#include <runtime/damage_hit.h>
 #include <runtime/source_state.h>
 #endif
 
@@ -2663,6 +2664,40 @@ void ftColl_8007A06C(Fighter_GObj* gobj, void* dmg_ptr, void* log, size_t idx,
     out = (struct DmgResult*) dmg_ptr;
     best_entry = &entries[best_idx];
 
+#ifdef MSL_CORE_HOSTED
+    /* Log the engine's winning body impact, after hitbox priority and
+     * knockback selection. The separate clang log does not deal body damage. */
+    if (arg4 && msl_item_hit_frame != NULL && fp->player_id < MSL_MAX_PLAYERS) {
+        MslItemHit* record = &msl_item_hit_frame[fp->player_id];
+        *record = (MslItemHit) { 0 };
+        if (best_entry->x0 == 2) {
+            Item* item = (Item*) best_entry->gobj->user_data;
+            record->valid = 1;
+            record->spawn_id = (u32) item->x1C;
+            record->type = (u16) item->kind;
+            record->owner = -1;
+            if (item->owner != NULL && item->owner->user_data != NULL) {
+                record->owner = GET_FIGHTER(item->owner)->player_id;
+            }
+        }
+    }
+    if (arg4 && msl_damage_hit_frame != NULL && fp->player_id < MSL_MAX_PLAYERS) {
+        MslDamageHit* record = &msl_damage_hit_frame[fp->player_id];
+        record->kind = best_entry->x0;
+        record->source_player = record->hitbox = UINT8_MAX;
+        if (best_entry->x0 == 1) {
+            Fighter* attacker = GET_FIGHTER(best_entry->gobj);
+            record->action = attacker->motion_id;
+            record->source_player = attacker->player_id;
+            for (int id = 0; id < ARRAY_SIZE(attacker->x914); ++id) {
+                if (best_entry->hit0 == &attacker->x914[id]) {
+                    record->hitbox = id;
+                    break;
+                }
+            }
+        }
+    }
+#endif
     switch (best_entry->x0) {
     case 1: {
         Fighter* attacker_fp = (Fighter*) best_entry->gobj->user_data;

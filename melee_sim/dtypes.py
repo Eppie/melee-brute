@@ -6,6 +6,18 @@ import numpy as np
 
 MAX_PLAYERS = 4
 
+replay_pre_fighter = np.dtype([
+    ('random_seed', '<u4'), ('buttons', '<u4'), ('action_id', '<u2'),
+    ('present', 'u1'), ('reserved', 'u1'),
+    *[(name, '<f4') for name in ('pos_x', 'pos_y', 'facing', 'percent',
+        'stick_x', 'stick_y', 'cstick_x', 'cstick_y', 'trigger', 'physical_l', 'physical_r')],
+    ('physical_buttons', '<u2'), ('raw_x', 'i1'), ('raw_y', 'i1'), ('raw_cx', 'i1'),
+    ('raw_cy', 'i1'), ('reserved_end', 'u1', (2,)),
+])
+assert replay_pre_fighter.itemsize == 64
+replay_pre_frame = np.dtype([('leaders', replay_pre_fighter, (MAX_PLAYERS,)),
+                             ('followers', replay_pre_fighter, (MAX_PLAYERS,))])
+
 _SIZES = {
     "controller_input": 112,
     "input": 32,
@@ -119,7 +131,8 @@ def match_config_dtype() -> np.dtype:
             ("viewpoint_player", "u1"),
             ("ucf_cardinals", "u1"),
             ("players", match_player_config_dtype(), (MAX_PLAYERS,)),
-            ("_pad0", "u1", (2,)),
+            ("stadium_transformations", "u1"),
+            ("playback_spawn", "u1"),
         ],
         align=False,
     )
@@ -210,7 +223,9 @@ def gamestate_stage_dtype() -> np.dtype:
             ("randall", gamestate_randall_dtype()),
             ("fod_platforms", [("left", "<f4"), ("right", "<f4")]),
             ("whispy", "u1"),
-            ("_pad0", "u1", (3,)),
+            ("stadium_phase", "u1"),
+            ("stadium_type", "u1"),
+            ("_pad0", "u1"),
         ],
         align=False,
     )

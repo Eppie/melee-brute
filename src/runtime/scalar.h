@@ -63,6 +63,7 @@ typedef struct MslCoreGameData {
     MslMemoryContext memory;
 #ifdef MSL_CORE_NATIVE
     MslNativeDatContext native_dat;
+    bool has_stadium_archives;
 #endif
 } MslCoreGameData;
 

@@ -1,7 +1,12 @@
 #include "runtime/batch.h"
+#include "api.h"
+#include "ft/fighter.h"
+#include "ft/types.h"
 
 #include "runtime/observation.h"
 #include "runtime/savestate.h"
+#include "runtime/throw_di.h"
+#include "runtime/damage_hit.h"
 #include "runtime/scalar.h"
 #include "runtime/subsystem_profile.h"
 #include "runtime/viewer.h"
@@ -13,12 +18,20 @@
 
 enum { MSL_CORE_BATCH_MATCH_LIMIT = 16384 };
 
+_Thread_local MslThrowDI* msl_throw_di_frame;
+_Thread_local MslDamageHit* msl_damage_hit_frame;
+_Thread_local MslItemHit* msl_item_hit_frame;
+
 struct MslCoreBatch {
     const MslCoreGameData* game_data;
     MslCoreMatch* matches;
     uint8_t* match_arenas;
     uint32_t* reset_index;
     uint8_t* initialized;
+    MslReplayPreFrame* replay_pre_frames;
+    MslThrowDI* throw_di;
+    MslDamageHit* damage_hits;
+    MslItemHit* item_hits;
     uint32_t match_count;
     uint32_t reset_index_capacity;
 };
@@ -26,6 +39,28 @@ struct MslCoreBatch {
 static inline int selected(const uint8_t* mask, size_t stride, uint32_t index)
 {
     return mask == NULL || mask[(size_t) index * stride] != 0;
+}
+
+MslCoreResult msl_core_batch_hit_credit(const MslCoreBatch* batch, MslHitCredit* output)
+{
+    uint32_t lane;
+    for (lane = 0; lane < batch->match_count; ++lane) {
+        const MslCoreMatch* match = &batch->matches[lane];
+        uint32_t p;
+        if (!batch->initialized[lane]) return MSL_CORE_INVALID_STATE;
+        for (p = 0; p < MSL_MAX_PLAYERS; ++p) {
+            MslHitCredit entry = { 0, 0, UINT8_MAX, 0 };
+            if (p < match->config.num_players) {
+                const Fighter* fp = GET_FIGHTER(match->fighters[p]);
+                entry.instance_hit_by = fp->dmg.x18ec_instancehitby;
+                entry.source_player = (uint8_t)fp->dmg.x18c4_source_ply;
+                entry.attack_instance = fp->x2074.x2088;
+                entry.landed_move = (uint8_t)fp->x208C;
+            }
+            output[lane * MSL_MAX_PLAYERS + p] = entry;
+        }
+    }
+    return MSL_CORE_OK;
 }
 
 static const void* row_const(const void* rows, size_t stride, uint32_t index)
@@ -288,9 +323,39 @@ MslCoreResult msl_core_batch_reset_matches(
                 }
             }
             batch->initialized[i] = 1;
+            if (batch->damage_hits != NULL)
+                memset(batch->damage_hits + i * MSL_MAX_PLAYERS, 0,
+                       MSL_MAX_PLAYERS * sizeof(MslDamageHit));
+            if (batch->item_hits != NULL)
+                memset(batch->item_hits + i * MSL_MAX_PLAYERS, 0,
+                       MSL_MAX_PLAYERS * sizeof(MslItemHit));
+            if (batch->throw_di != NULL) {
+                memset(batch->throw_di + i * MSL_MAX_PLAYERS, 0,
+                       MSL_MAX_PLAYERS * sizeof(MslThrowDI));
+            }
         }
     }
     return MSL_CORE_OK;
+}
+
+void msl_core_batch_record_pre_frames(MslCoreBatch* batch, MslReplayPreFrame* frames)
+{
+    batch->replay_pre_frames = frames;
+}
+
+void msl_core_batch_record_throw_di(MslCoreBatch* batch, MslThrowDI* output)
+{
+    batch->throw_di = output;
+}
+
+void msl_core_batch_record_damage_hits(MslCoreBatch* batch, MslDamageHit* output)
+{
+    batch->damage_hits = output;
+}
+
+void msl_core_batch_record_item_hits(MslCoreBatch* batch, MslItemHit* output)
+{
+    batch->item_hits = output;
 }
 
 MslCoreResult msl_core_batch_step_matches(
@@ -322,9 +387,33 @@ MslCoreResult msl_core_batch_step_matches(
         if (selected(match_mask, mask_stride, i)) {
             MslCoreMatch* match = &batch->matches[i];
             uint32_t frame_seed = match->random_seed;
-            if (msl_core_match_step(match, row_const(inputs, input_stride, i),
-                                    frame_seed, &no_stage_events) != 0)
-            {
+            int result;
+            if (batch->replay_pre_frames != NULL) {
+                MslReplayPreFrame* frame = &batch->replay_pre_frames[i];
+                memset(frame, 0, sizeof(*frame));
+                msl_slippi_record_into(frame);
+            }
+            if (batch->throw_di != NULL) {
+                msl_throw_di_frame = batch->throw_di + i * MSL_MAX_PLAYERS;
+                memset(msl_throw_di_frame, 0, MSL_MAX_PLAYERS * sizeof(MslThrowDI));
+            }
+            if (batch->damage_hits != NULL) {
+                msl_damage_hit_frame = batch->damage_hits + i * MSL_MAX_PLAYERS;
+                memset(msl_damage_hit_frame, 0, MSL_MAX_PLAYERS * sizeof(MslDamageHit));
+            }
+            if (batch->item_hits != NULL) {
+                msl_item_hit_frame = batch->item_hits + i * MSL_MAX_PLAYERS;
+                memset(msl_item_hit_frame, 0, MSL_MAX_PLAYERS * sizeof(MslItemHit));
+            }
+            result = msl_core_match_step(match, row_const(inputs, input_stride, i),
+                                         frame_seed, &no_stage_events);
+            if (batch->throw_di != NULL) msl_throw_di_frame = NULL;
+            if (batch->damage_hits != NULL) msl_damage_hit_frame = NULL;
+            if (batch->item_hits != NULL) msl_item_hit_frame = NULL;
+            if (batch->replay_pre_frames != NULL) {
+                msl_slippi_record_into(NULL);
+            }
+            if (result != 0) {
                 return MSL_CORE_INVALID_STATE;
             }
         }
@@ -574,6 +663,14 @@ MslCoreResult msl_core_batch_restore_match(
 }
 
 
+// No arena growth is possible after the match has been sealed. Like
+// savestates and match copies, checkpoints need only its allocated bytes.
+// A reset, restore or cross-match copy invalidates an in-place checkpoint.
+static size_t checkpoint_bytes(const MslCoreMatch* match)
+{
+    return match->memory.sealed ? match->memory.used : match->memory.capacity;
+}
+
 static int checkpoint_args(const MslCoreBatch* batch, uint32_t match_index,
                            const void* buffer, size_t buffer_size)
 {
@@ -581,7 +678,7 @@ static int checkpoint_args(const MslCoreBatch* batch, uint32_t match_index,
            match_index < batch->match_count &&
            batch->initialized[match_index] &&
            buffer_size == sizeof(MslCoreMatch) +
-                              batch->matches[match_index].memory.capacity;
+                              checkpoint_bytes(&batch->matches[match_index]);
 }
 
 static void copy_pages(uint8_t* destination, const uint8_t* source,
@@ -616,7 +713,7 @@ MslCoreResult msl_core_batch_checkpoint_size(
         return MSL_CORE_INVALID_STATE;
     }
     *required_size =
-        sizeof(MslCoreMatch) + batch->matches[match_index].memory.capacity;
+        sizeof(MslCoreMatch) + checkpoint_bytes(&batch->matches[match_index]);
     return MSL_CORE_OK;
 }
 
@@ -631,7 +728,7 @@ MslCoreResult msl_core_batch_checkpoint(
     match = &batch->matches[match_index];
     memcpy(buffer, match, sizeof(*match));
     copy_pages((uint8_t*) buffer + sizeof(*match), match->memory.arena,
-               match->memory.capacity, pages, page_count);
+               checkpoint_bytes(match), pages, page_count);
     return MSL_CORE_OK;
 }
 
@@ -652,7 +749,7 @@ MslCoreResult msl_core_batch_rollback(
         return MSL_CORE_INVALID_STATE;
     }
     copy_pages(match->memory.arena, (const uint8_t*) buffer + sizeof(*match),
-               match->memory.capacity, pages, page_count);
+               checkpoint_bytes(match), pages, page_count);
     memcpy(match, buffer, sizeof(*match));
     msl_core_bind_match(match);
     return MSL_CORE_OK;
@@ -673,7 +770,7 @@ MslCoreResult msl_core_batch_diff_pages(
     }
     match = &batch->matches[match_index];
     saved = (const uint8_t*) buffer + sizeof(*match);
-    capacity = match->memory.capacity;
+    capacity = checkpoint_bytes(match);
     for (page = 0; page < flag_count; ++page) {
         size_t offset = (size_t) page * MSL_CORE_CHECKPOINT_PAGE;
         size_t size;

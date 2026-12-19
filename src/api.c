@@ -39,6 +39,7 @@ struct MslBatch {
 _Static_assert(MSL_OK == MSL_CORE_OK, "result values must agree");
 _Static_assert(MSL_CHECKPOINT_PAGE_SIZE == MSL_CORE_CHECKPOINT_PAGE, "page sizes must agree");
 _Static_assert(MSL_INCOMPATIBLE == MSL_CORE_INCOMPATIBLE, "result values must agree");
+_Static_assert(sizeof(MslReplayPreFighter) == 64, "MslReplayPreFighter layout");
 _Static_assert(sizeof(MslPlayerConfig) == 7, "MslPlayerConfig layout");
 _Static_assert(sizeof(MslMatchConfig) == 52, "MslMatchConfig layout");
 _Static_assert(sizeof(MslInputPlayer) == 8, "MslInputPlayer layout");
@@ -86,20 +87,31 @@ static int supported_character(uint8_t character) {
          character == MSL_CHARACTER_ZELDA || character == MSL_CHARACTER_FALCO;
 }
 
-static int translate_config(const MslMatchConfig* source, MslCoreMatchConfig* target) {
+int msl_core_translate_config(const MslMatchConfig* source, MslCoreMatchConfig* target) {
   uint8_t ports[MSL_MAX_PLAYERS];
   uint32_t player;
 
   if (source == NULL || target == NULL || !supported_stage(source->stage) ||
       (source->num_players < 2 || source->num_players > 4) || !isfinite(source->damage_ratio) ||
       source->damage_ratio <= 0.0F || source->stocks == 0 ||
-      source->viewpoint_player >= source->num_players || source->is_teams > 1 ||
+      source->viewpoint_player >= source->num_players || source->stadium_transformations > 1 ||
+      source->is_teams > 1 || source->playback_spawn > 1 ||
       source->friendly_fire > 1 || source->ucf_cardinals > 1) {
     return -1;
   }
 
   memset(target, 0, sizeof(*target));
   target->stage_id = source->stage;
+  if (source->playback_spawn) {
+    target->slippi_patches |= MSL_PATCH_PLAYBACK_SPAWN;
+  }
+  if (source->stadium_transformations) {
+    if (source->stage != MSL_STAGE_POKEMON_STADIUM) {
+      return -1;
+    }
+    target->stage_flags |= MSL_STAGE_STADIUM_TRANSFORMATIONS;
+    target->slippi_patches |= MSL_PATCH_STADIUM_PRELOAD;
+  }
   target->frame_id = -124;
   target->frame_pre_random_seed = source->random_seed;
   target->initial_random_seed = source->random_seed;
@@ -393,6 +405,35 @@ void msl_batch_destroy(MslBatch* batch) {
 
 uint32_t msl_batch_size(const MslBatch* batch) { return batch != NULL ? batch->size : 0; }
 
+MslResult msl_batch_hit_credit(const MslBatch* batch, MslHitCredit* output) {
+  if (batch == NULL || output == NULL) return MSL_INVALID_ARGUMENT;
+  return public_result(msl_core_batch_hit_credit(batch->runtime, output));
+}
+
+MslResult msl_batch_record_pre_frames(MslBatch* batch, MslReplayPreFrame* frames) {
+  if (batch == NULL) return MSL_INVALID_ARGUMENT;
+  msl_core_batch_record_pre_frames(batch->runtime, frames);
+  return MSL_OK;
+}
+
+MslResult msl_batch_record_throw_di(MslBatch* batch, MslThrowDI* output) {
+  if (batch == NULL) return MSL_INVALID_ARGUMENT;
+  msl_core_batch_record_throw_di(batch->runtime, output);
+  return MSL_OK;
+}
+
+MslResult msl_batch_record_damage_hits(MslBatch* batch, MslDamageHit* output) {
+  if (batch == NULL) return MSL_INVALID_ARGUMENT;
+  msl_core_batch_record_damage_hits(batch->runtime, output);
+  return MSL_OK;
+}
+
+MslResult msl_batch_record_item_hits(MslBatch* batch, MslItemHit* output) {
+  if (batch == NULL) return MSL_INVALID_ARGUMENT;
+  msl_core_batch_record_item_hits(batch->runtime, output);
+  return MSL_OK;
+}
+
 MslResult msl_batch_reset(MslBatch* batch, const MslMatchConfig configs[],
                           const uint8_t reset_mask[], MslObservation observations[]) {
   MslCoreResult result;
@@ -403,7 +444,7 @@ MslResult msl_batch_reset(MslBatch* batch, const MslMatchConfig configs[],
   }
   for (env = 0; env < batch->size; ++env) {
     if ((reset_mask == NULL || reset_mask[env] != 0) &&
-        translate_config(&configs[env], &batch->configs[env]) != 0) {
+        msl_core_translate_config(&configs[env], &batch->configs[env]) != 0) {
       return MSL_INVALID_ARGUMENT;
     }
   }

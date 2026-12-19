@@ -14,17 +14,24 @@ Use each batch from one thread at a time; synchronize both batches when copying 
 | `msl_batch_create(data_root, count, out)` | load data (if not already loaded) and create independent environments |
 | `msl_batch_reset(batch, configs, mask, observations)` | reset all or selected environments and write initial observations |
 | `msl_batch_step(batch, inputs, observations, terminals)` | advance every environment one frame and write outputs |
+| `msl_batch_record_pre_frames(batch, buffer)` | bind an optional caller-owned array of replay pre-frame snapshots, or pass NULL to disable |
 | `msl_batch_observe(batch, observations, terminals)` | project current state without advancing |
 | `msl_batch_copy(...)` | copy arbitrary environments between compatible batches |
 | `msl_batch_save(...)` / `msl_batch_restore(...)` | serialize or restore one complete environment |
 | `msl_batch_checkpoint(...)` / `msl_batch_rollback(...)` / `msl_batch_diff_pages(...)` | copy one environment out and back in place, whole or only chosen memory pages |
-| `msl_brute_create(...)`, `msl_brute_checkpoint` / `msl_brute_rollback`, `msl_brute_hash`, `msl_brute_begin` / `msl_brute_share` / `msl_brute_search` | exact take-back of one environment by write protection, a hash of its whole state, and the forced-first-hit search over a table that processes share and split the work through (Linux; see `src/api.h` and [BRUTE.md](BRUTE.md)) |
+| `msl_brute_create(...)`, `msl_brute_fork`, `msl_brute_checkpoint` / `msl_brute_rollback`, `msl_brute_hash`, `msl_brute_begin` / `msl_brute_share` / `msl_brute_search` | write-protected rollback, importing a live root, hashing and parallel search on Linux. See `src/api.h` and [BRUTE.md](BRUTE.md). |
 
 `data_root` may be the extraction root or its `raw/` directory. A `NULL` reset mask selects every
 environment; otherwise each nonzero byte selects its corresponding row. Save artifacts include the
 complete gameplay state plus public episode/viewpoint metadata and can restore into any index.
 
 ## Python API
+
+For replay export, create `EnvBatch(..., record_pre_frames=True)` before resetting.
+After each reset or step, `env.replay_pre_frames` exposes the last native fighter
+recording hook for each leader and follower. Read rows whose `present` field is
+set. Copy rows that must survive the next advance. In C, provide one
+`MslReplayPreFrame` per environment and keep the buffer alive until unbound.
 
 The main Python operations are:
 
@@ -47,6 +54,10 @@ Search that steps a match forward and takes the frames back can use an in-place 
 and a checkpoint is only valid for the match it was taken from, until that match is reset, restored
 or copied into.
 
+The size returned by `msl_batch_checkpoint_size` covers the match and its used arena bytes
+once the arena is sealed. Query it again after resetting, restoring or copying in a new match.
+Buffers of the same size can still belong to different matches.
+
 ```python
 root = env.checkpoint(env_index)            # whole match, a uint8 array
 env.step()
@@ -60,6 +71,13 @@ env.rollback(env_index, node, pages=pages)  # copies only those pages
 A frame writes a small, stable part of match memory, so a search can collect the pages its frames
 touch with `changed_pages` and pass them as `pages`. A partial rollback is exact only if every page
 changed since the checkpoint is listed; `changed_pages` against a full checkpoint is the check.
+
+On Linux, `msl_brute_fork(brute, destination, dst_index, source, src_index)` lets a worker
+reuse a tracked destination. It imports the current state of a distinct, compatible match,
+relocates pointers and sets checkpoint level 0. Keep the source read-only throughout the import.
+The call invalidates older levels. After a successful import, step the worker and call
+`msl_brute_rollback(brute, 0)` between candidates. Each worker owns a separate batch and
+brute handle. The handle must still be tracking the given destination.
 
 ## Native Input And Match Config
 
@@ -78,6 +96,8 @@ stocks and UCF enabled. Callers only override fields they need:
 | `stocks` | `uint8_t` | `1..255` | starting stocks |
 | `viewpoint_player` | `uint8_t` | active player index | player placed in observation slot zero |
 | `ucf_cardinals` | `uint8_t` | `0` or `1` | enable the UCF 1.0 cardinal patch |
+| `stadium_transformations` | `uint8_t` | `0` or `1` | run the Slippi-preloaded terrain controller on Pokémon Stadium. Requires GrPs1.dat through GrPs4.dat |
+| `playback_spawn` | `uint8_t` | `0` or `1` | select Slippi Playback's first-frame spawn collision reset. Default 0 uses the normal versus spawn. The setting reads no replay states or future inputs. |
 | `players[4]` | `MslPlayerConfig[4]` | active entries `< num_players` | per-player configuration |
 
 `MslPlayerConfig` uses explicit, unpacked fields. Team and controller port accept their `*_AUTO`
@@ -185,6 +205,20 @@ Top-level fields:
 | `randall.x`, `randall.y` | `float` | midpoint of the live collision floor in world coordinates |
 | `fod_platforms.left`, `fod_platforms.right` | `float` | Fountain of Dreams platform heights |
 | `whispy` | `uint8_t` | `MSL_WHISPY_NONE` (0), `MSL_WHISPY_LEFT` (1), `MSL_WHISPY_RIGHT` (2) |
+| `stadium_phase` | `uint8_t` | Slippi 0x41 controller phase. Zero means the terrain is stable |
+| `stadium_type` | `uint8_t` | Current or announced terrain. Fire 3, Grass 4, normal 5, Rock 6, Water 9. Zero when transformations are disabled |
+
+### Item body hits
+
+`EnvBatch.record_item_hits()` attaches a borrowed array with shape
+`(batch_size, 4)`. The second axis is the physical victim slot. Where
+`valid` is nonzero, `type`, `spawn_id` and `owner` identify the item at
+the winning body collision, including items destroyed before the next
+observation. Owner is the current physical slot or −1 for an unowned item.
+Spawn ID zero is valid. Copy the row before the next step or reset. Shield
+impacts and clanks do not count as body hits. The matching native function
+is `msl_batch_record_item_hits`. The output is external to the game state
+and stays attached across checkpoint restores.
 
 ## Terminal Output
 

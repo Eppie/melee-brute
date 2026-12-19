@@ -90,12 +90,110 @@ def test_python_wire_layout_matches_public_c_api() -> None:
     assert dtypes.gamestate_player_dtype().fields["hitlag_left"][1] == 56
     assert dtypes.gamestate_stage_dtype().itemsize == 24
     assert dtypes.gamestate_stage_dtype().fields["whispy"][1] == 20
+    assert dtypes.gamestate_stage_dtype().fields["stadium_phase"][1] == 21
+    assert dtypes.gamestate_stage_dtype().fields["stadium_type"][1] == 22
     assert dtypes.terminal_dtype().itemsize == 16
 
     buffers = msl.Buffers.empty(length=2, batch_size=3)
     players = buffers.controller_action_view["players"]
     assert np.all(players["main_stick_x"] == 0.5)
     assert np.all(players["main_stick_y"] == 0.5)
+
+
+def test_item_hits_identify_a_reflected_laser(monkeypatch) -> None:
+    """One R press leaves the projectile alive and changes its victim."""
+    monkeypatch.setenv("MSL_DATA_DIR", str(ROOT / "data"))
+    m = msl.MatchConfig(
+        stage=msl.Stage.FINAL_DESTINATION,
+        seed=172,
+        players=(msl.PlayerConfig(msl.Character.FALCO), msl.PlayerConfig(msl.Character.MARTH)),
+    )
+    with msl.EnvBatch(batch_size=2, length=220, action_format="raw") as env:
+        env.configure_matches([m, m])
+        hits = env.record_item_hits()
+        assert hits.shape == (2, 4)
+        assert hits is env.record_item_hits()
+        env.reset_all()
+        actions = env.raw_action_view["players"]
+        actions["buttons"][140, :, 0] = 512
+        actions["buttons"][184, 1, 1] = 32
+        actions["r"][184, 1, 1] = 140
+        for tick in range(209):
+            env.step()
+            if tick == 183:
+                items = env.current_frame["items"]
+                laser = items[(items["exists"] != 0) & (items["type"] == 55)]
+                assert laser["spawn_id"].tolist() == [1, 1]
+                assert laser["owner"].tolist() == [0, 0]
+            if tick == 184:
+                assert hits["valid"].sum() == 1
+                assert hits[0, 1].tolist() == (1, 55, 0, 1)
+                assert env.current_frame[1]["slots"][1]["action_id"] == 182
+            elif tick == 208:
+                # The item has disappeared from the observation on impact.
+                assert not env.current_frame[1]["items"]["exists"].any()
+                assert hits["valid"].sum() == 1
+                assert hits[1, 0].tolist() == (1, 55, 1, 1)
+            else:
+                assert not hits["valid"].any()
+        env.reset_all()
+        assert not hits["valid"].any()
+
+
+def test_playback_spawn_first_collision(monkeypatch) -> None:
+    """Slippi Playback resets both positions before the first collision.
+
+    In the normal VS start an airborne probe leaves the sweep ten units
+    lower and the first movement takes two substeps. Exercise both modes
+    in the same batch, then swap them on reset. Captured in Dolphin with
+    Slippi resync disabled on Yoshi's Story.
+    """
+    monkeypatch.setenv("MSL_DATA_DIR", str(ROOT / "data"))
+    with msl.EnvBatch(batch_size=2, length=14) as env:
+        for normal, playback in ((0, 1), (1, 0)):
+            env.configure_matches([
+                msl.MatchConfig(
+                    stage=msl.Stage.YOSHIS_STORY, seed=875002,
+                    players=(msl.PlayerConfig(msl.Character.PIKACHU),
+                             msl.PlayerConfig(msl.Character.SAMUS)),
+                    playback_spawn=i == playback,
+                ) for i in range(2)
+            ])
+            env.reset_all()
+            for tick in range(1, 13):
+                env.step()
+                y = env.current_frame["slots"]["pos_y"][:, :2]
+                if tick == 5:
+                    assert y[playback, 0] == np.float32(26.634939193725586)
+                    assert y[normal, 0] == np.float32(26.63494110107422)
+                elif tick == 10:
+                    assert y[playback, 1] == np.float32(28.044919967651367)
+                    assert y[normal, 1] == np.float32(28.044921875)
+                else:
+                    np.testing.assert_array_equal(y[0], y[1])
+
+
+def test_parallel_stadium_modes(monkeypatch) -> None:
+    monkeypatch.setenv("MSL_DATA_DIR", str(ROOT / "data"))
+    with msl.EnvBatch(batch_size=3, length=64, action_format="raw") as env:
+        env.configure_matches([
+            msl.MatchConfig(stage=msl.Stage.POKEMON_STADIUM, seed=seed, stadium_transformations=live)
+            for seed, live in ((1, True), (1, False), (12, True))
+        ])
+        env.reset_all()
+        np.testing.assert_array_equal(env.current_frame["stage"]["stadium_type"], [5, 0, 5])
+        for _ in range(4800):
+            if env.t == env.length:
+                env.reset_cursor()
+            env.step()
+        stage = env.current_frame["stage"]
+        assert not stage["stadium_phase"].any()
+        assert stage["stadium_type"][1] == 0
+        assert set(stage["stadium_type"][[0, 2]]) <= {3, 4, 6, 9}
+        env.configure_match(stage=msl.Stage.BATTLEFIELD, env_ids=[0])
+        env.reset_matches([0])
+        assert not env.current_frame["stage"]["stadium_type"][0]
+        assert env.current_frame["stage"]["stadium_type"][2] != 0
 
 
 @pytest.mark.parametrize("version", [None, 1])
@@ -561,3 +659,21 @@ def test_game_data_is_shared_across_batches_and_forks(monkeypatch, tmp_path) -> 
             os._exit(code)
     _, status = os.waitpid(pid, 0)
     assert os.waitstatus_to_exitcode(status) == 0
+
+
+def test_pre_frame_recording_tracks_selected_matches_and_followers(monkeypatch) -> None:
+    monkeypatch.setenv("MSL_DATA_DIR", str(ROOT / "data"))
+    fox = msl.PlayerConfig(character=msl.Character.FOX)
+    climbers = msl.PlayerConfig(character=msl.Character.ICE_CLIMBERS)
+    with msl.EnvBatch(2, length=3, record_pre_frames=True) as env:
+        env.configure_matches([msl.MatchConfig(players=(fox, fox), seed=11),
+                               msl.MatchConfig(players=(climbers, fox), seed=12)])
+        env.reset_all()
+        first = env.replay_pre_frames.copy()
+        np.testing.assert_array_equal(first["leaders"]["present"], [[1, 1, 0, 0]] * 2)
+        np.testing.assert_array_equal(first["followers"]["present"], [[0, 0, 0, 0], [1, 0, 0, 0]])
+        env.step(step_mask=np.array([False, True]))
+        assert env.replay_pre_frames[0].tobytes() == first[0].tobytes()
+        assert env.replay_pre_frames[1].tobytes() != first[1].tobytes()
+        env.reset_matches([1])
+        np.testing.assert_array_equal(env.replay_pre_frames, first)

@@ -39,6 +39,7 @@ SUPPORTED_CHARACTERS = (
     "link",
     "clink",
 )
+STADIUM_ARCHIVES = ("GrPs1.dat", "GrPs2.dat", "GrPs3.dat", "GrPs4.dat")
 SUPPORTED_STAGES = ("grnla", "grnba", "griz", "grps", "grst", "grop")
 
 

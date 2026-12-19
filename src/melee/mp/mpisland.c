@@ -21,6 +21,20 @@ static mp_UnkStruct0* alloc_island(void)
 #endif
 }
 
+#ifdef MSL_CORE_NATIVE
+void msl_mp_island_reserve_dynamic(void)
+{
+    int i;
+    // A rotated collision line can become an independent floor or ceiling.
+    // 8005B004 recycles these nodes through x20 as classifications change.
+    for (i = 0; i < mpLib_8004D164()->dynamic_count; ++i) {
+        mp_UnkStruct0* island = alloc_island();
+        island->next = mpIsland_80458E88.x20;
+        mpIsland_80458E88.x20 = island;
+    }
+}
+#endif
+
 /* 3B73E8 */ mpIsland_Palette mpIsland_TerrainPalette = { {
     { mp_Terrain_Rock, { 0x80, 0x60, 0x60, 0xFF } },
     { mp_Terrain_Grass, { 0x40, 0xFF, 0x40, 0xFF } },
@@ -312,9 +326,10 @@ void mpIsland_8005ACE8(mp_UnkStruct0* arg0, Vec3* arg1, Vec3* arg2)
     }
 }
 
-void mpIsland_8005AE1C(mp_UnkStruct0** arg0, mp_UnkStruct0** arg1, int arg2,
+mp_UnkStruct0* mpIsland_8005AE1C(mp_UnkStruct0** arg0, mp_UnkStruct0** arg1, int arg2,
                        int arg3, bool arg4)
 {
+    mp_UnkStruct0* tail = NULL;
     mp_UnkStruct0* prev_b;
     mp_UnkStruct0* prev_a;
     mp_UnkStruct0* cur;
@@ -370,6 +385,7 @@ do_assign_1:
     goto loop1_next;
 
 add_to_prev_b_1:
+    if (prev_b == NULL) tail = cur;
     cur->next = prev_b;
     prev_b = cur;
 
@@ -416,6 +432,7 @@ do_assign_2:
         goto add_to_prev_a_2;
     }
     cur->x20 &= ~2;
+    if (prev_b == NULL) tail = cur;
     cur->next = prev_b;
     prev_b = cur;
     goto loop2_next;
@@ -433,6 +450,7 @@ loop2_check:
 
     *arg0 = prev_b;
     *arg1 = prev_a;
+    return tail;
 }
 
 void mpIsland_8005B004(mp_UnkStruct0** arg0, mp_UnkStruct0** arg1, int arg2,
@@ -477,8 +495,6 @@ void mpIsland_8005B004(mp_UnkStruct0** arg0, mp_UnkStruct0** arg1, int arg2,
     }
     *arg0 = prev;
 
-    memzero(visited, 0x600u);
-
     joints = mpGetGroundCollJoint();
     joints = &joints[arg2];
     lines = mpGetGroundCollLine();
@@ -488,6 +504,13 @@ void mpIsland_8005B004(mp_UnkStruct0** arg0, mp_UnkStruct0** arg1, int arg2,
 
     end_total = inner->dynamic_start + inner->dynamic_count;
     line_idx = inner->dynamic_start;
+    // Only the outer loop tests visited, and its indices are confined
+    // to this joint's dynamic lines. The list reversal above still runs
+    // for a joint with no such lines.
+    if (line_idx >= end_total) {
+        return;
+    }
+    memzero(visited + line_idx, inner->dynamic_count);
 
     for (; line_idx < end_total;) {
         if (visited[line_idx] != 0 ||
@@ -588,7 +611,8 @@ void mpIsland_8005B004(mp_UnkStruct0** arg0, mp_UnkStruct0** arg1, int arg2,
 
 void mpIsland_8005B334(int arg0, int arg1, int arg2, bool arg3)
 {
-    mp_UnkStruct0* temp;
+    mp_UnkStruct0* tail1;
+    mp_UnkStruct0* tail2;
 
     if (mpIsland_80458E88.x8 != NULL) {
         mpIsland_80458E88.x8->next = NULL;
@@ -602,36 +626,26 @@ void mpIsland_8005B334(int arg0, int arg1, int arg2, bool arg3)
         mpIsland_80458E88.x4 = NULL;
     }
 
-    mpIsland_8005AE1C(&mpIsland_80458E88.next, &mpIsland_80458E88.x18, arg1,
+    tail1 = mpIsland_8005AE1C(&mpIsland_80458E88.next, &mpIsland_80458E88.x18, arg1,
                       arg2, arg3);
-    mpIsland_8005AE1C(&mpIsland_80458E88.x4, &mpIsland_80458E88.x1C, arg1,
+    tail2 = mpIsland_8005AE1C(&mpIsland_80458E88.x4, &mpIsland_80458E88.x1C, arg1,
                       arg2, arg3);
     mpIsland_8005B004(&mpIsland_80458E88.x10, &mpIsland_80458E88.x20, arg0, 1,
                       arg1, arg2, arg3);
     mpIsland_8005B004(&mpIsland_80458E88.x14, &mpIsland_80458E88.x20, arg0, 2,
                       arg1, arg2, arg3);
 
-    // Find end of first list and link
-    temp = mpIsland_80458E88.next;
-    while (temp != NULL && temp->next != NULL) {
-        temp = temp->next;
-    }
-    if (temp != NULL) {
-        temp->next = mpIsland_80458E88.x10;
+    // The first element prepended to each list remains its tail.
+    if (tail1 != NULL) {
+        tail1->next = mpIsland_80458E88.x10;
     } else {
         mpIsland_80458E88.next = mpIsland_80458E88.x10;
     }
-    mpIsland_80458E88.x8 = temp;
-
-    // Find end of second list and link
-    temp = mpIsland_80458E88.x4;
-    while (temp != NULL && temp->next != NULL) {
-        temp = temp->next;
-    }
-    if (temp != NULL) {
-        temp->next = mpIsland_80458E88.x14;
+    mpIsland_80458E88.x8 = tail1;
+    if (tail2 != NULL) {
+        tail2->next = mpIsland_80458E88.x14;
     } else {
         mpIsland_80458E88.x4 = mpIsland_80458E88.x14;
     }
-    mpIsland_80458E88.xC = temp;
+    mpIsland_80458E88.xC = tail2;
 }

@@ -40,8 +40,8 @@ void msl_core_decode_match_config(MslCoreMatchConfig* config,
         wire[offsetof(MslCoreMatchConfig, ucf_shield_drop_084_enabled)];
     config->whispy_dead_fighter_fix =
         wire[offsetof(MslCoreMatchConfig, whispy_dead_fighter_fix)];
-    config->stage_event_streams =
-        wire[offsetof(MslCoreMatchConfig, stage_event_streams)];
+    config->stage_flags =
+        wire[offsetof(MslCoreMatchConfig, stage_flags)];
     config->slippi_patches =
         wire[offsetof(MslCoreMatchConfig, slippi_patches)];
     memcpy(config->players, wire + offsetof(MslCoreMatchConfig, players),

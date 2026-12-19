@@ -1,4 +1,7 @@
 #include "ftCo_Thrown.h"
+#ifdef MSL_CORE_NATIVE
+#include "runtime/throw_di.h"
+#endif
 
 #include "ft/fighter.h"
 
@@ -222,7 +225,24 @@ void ftCo_800DE7C0(Fighter_GObj* gobj, Fighter_GObj* victim, bool is_upward)
     }
 
     ftCo_8008DCE0(gobj, calcKnockbackAngle(is_upward), calcFacingDir(fp));
+#ifdef MSL_CORE_NATIVE
+    MslThrowDI* record = NULL;
+    if (msl_throw_di_frame && fp->player_id < MSL_MAX_PLAYERS && !fp->x221F_b4) {
+        record = &msl_throw_di_frame[fp->player_id];
+        record->stick_x = fp->input.lstick.x;
+        record->stick_y = fp->input.lstick.y;
+        record->before_x = fp->x8c_kb_vel.x;
+        record->before_y = fp->x8c_kb_vel.y;
+    }
+#endif
     ftCo_8008E5A4(fp);
+#ifdef MSL_CORE_NATIVE
+    if (record) {
+        record->after_x = fp->x8c_kb_vel.x;
+        record->after_y = fp->x8c_kb_vel.y;
+        record->valid = 1;
+    }
+#endif
 }
 
 void ftCo_800DE854(Fighter_GObj* gobj)

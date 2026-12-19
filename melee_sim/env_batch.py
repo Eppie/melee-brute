@@ -54,6 +54,12 @@ class EnvBatch:
         "t",
         "_handle",
         "_input_storage",
+        "_replay_pre_frames",
+        "_hit_credit",
+        "_read_credit",
+        "_throw_di",
+        "_damage_hits",
+        "_item_hits",
         "_bound",
         "_closed",
         "_reset_mask_scratch",
@@ -72,6 +78,7 @@ class EnvBatch:
         action_format: str = "controller",
         obs_dim: int = 0,
         ucf_cardinals_1_0_enabled: bool = True,
+        record_pre_frames: bool = False,
     ) -> None:
         self.batch_size = int(batch_size)
         self.length = int(length)
@@ -97,6 +104,13 @@ class EnvBatch:
             ),
             "create batch",
         )
+        self._replay_pre_frames = None
+        if record_pre_frames:
+            self._replay_pre_frames = np.zeros(self.batch_size, dtype=dtypes.replay_pre_frame)
+            record = lib.msl_batch_record_pre_frames
+            record.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            record.restype = ctypes.c_int
+            _native.check(record(self._handle, _native.pointer(self._replay_pre_frames)), "record pre-frames")
         self.bind(
             self.allocate_buffers(
                 observation=observation,
@@ -107,6 +121,73 @@ class EnvBatch:
         self.configure_match(
             ucf_cardinals_1_0_enabled=ucf_cardinals_1_0_enabled
         )
+
+    @property
+    def replay_pre_frames(self) -> np.ndarray:
+        """Latest Slippi input-hook snapshots, available when recording is enabled."""
+        if self._replay_pre_frames is None:
+            raise RuntimeError("This batch was created without record_pre_frames")
+        return self._replay_pre_frames
+
+    def hit_credit(self) -> np.ndarray:
+        """Borrow the current damage-source records, indexed by lane and player."""
+        self._check_open()
+        if not hasattr(self, '_hit_credit'):
+            dtype = np.dtype([('instance', '<u2'), ('attack_instance', '<u2'),
+                              ('source', 'u1'), ('landed', 'u1')])
+            self._hit_credit = np.empty((self.batch_size, 4), dtype=dtype)
+            self._read_credit = _native.library().msl_batch_hit_credit
+            self._read_credit.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            self._read_credit.restype = ctypes.c_int
+        _native.check(self._read_credit(self._handle, _native.pointer(self._hit_credit)), "hit credit")
+        return self._hit_credit
+
+    def record_damage_hits(self) -> np.ndarray:
+        """Borrow resolved body contacts by lane and physical victim for each step."""
+        self._check_open()
+        if not hasattr(self, '_damage_hits'):
+            dtype = np.dtype([('action', '<u2'), ('kind', 'u1'), ('source', 'u1'),
+                              ('hitbox', 'u1'), ('reserved', 'u1')])
+            bind = _native.library().msl_batch_record_damage_hits
+            bind.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            bind.restype = ctypes.c_int
+            hits = np.zeros((self.batch_size, 4), dtype=dtype)
+            _native.check(bind(self._handle, _native.pointer(hits)), "damage hits")
+            self._damage_hits = hits
+        return self._damage_hits
+
+    def record_item_hits(self) -> np.ndarray:
+        """Borrow the winning projectile's identity on this step by lane and victim.
+
+        Read fields only where valid is set. Spawn zero is a real item.
+        The attacker is the owner at impact, including any prior reflection.
+        Copy rows before the next step to retain them.
+        """
+        self._check_open()
+        if not hasattr(self, "_item_hits"):
+            dtype = np.dtype([("spawn_id", "<u4"), ("type", "<u2"), ("owner", "i1"), ("valid", "u1")])
+            bind = _native.library().msl_batch_record_item_hits
+            bind.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            bind.restype = ctypes.c_int
+            hits = np.zeros((self.batch_size, 4), dtype=dtype)
+            _native.check(bind(self._handle, _native.pointer(hits)), "item hits")
+            self._item_hits = hits
+        return self._item_hits
+
+    def record_throw_di(self) -> np.ndarray | None:
+        """Borrow per-frame native throw-release samples when the core supports them."""
+        self._check_open()
+        if not hasattr(self, '_throw_di'):
+            bind = getattr(_native.library(), 'msl_batch_record_throw_di', None)
+            self._throw_di = None
+            if bind is not None:
+                dtype = np.dtype([('valid','<u4')] + [(k,'<f4') for k in
+                    ('stick_x','stick_y','before_x','before_y','after_x','after_y')])
+                self._throw_di = np.zeros((self.batch_size, 4), dtype=dtype)
+                bind.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+                bind.restype = ctypes.c_int
+                _native.check(bind(self._handle, _native.pointer(self._throw_di)), "throw DI")
+        return self._throw_di
 
     def close(self) -> None:
         if self._closed:
@@ -234,6 +315,15 @@ class EnvBatch:
         ids = _env_ids(target, env_ids)
         if len(configs) != len(ids):
             raise ValueError("configs length must match selected environment count")
+        if any(config.stadium_transformations for config in configs):
+            from tools.data.raw import STADIUM_ARCHIVES
+
+            raw = _raw_data_dir(self.data_dir)
+            if not all((raw / name).is_file() for name in STADIUM_ARCHIVES):
+                raise FileNotFoundError(
+                    f"Missing Stadium transformations in {raw}. "
+                    "Re-extract data with python -m melee_sim.extract_data --iso /path/to/SSBM.iso"
+                )
         rows = target.match_config_view
         for index, config in zip(ids, configs, strict=True):
             _write_match_config(rows[index], config, int(index), self.num_players)
@@ -584,6 +674,8 @@ def _write_match_config(
     row["stocks"] = int(config.stocks)
     row["viewpoint_player"] = int(config.viewpoint_player)
     row["ucf_cardinals"] = bool(config.ucf_cardinals_1_0_enabled)
+    row["stadium_transformations"] = bool(config.stadium_transformations)
+    row["playback_spawn"] = bool(config.playback_spawn)
     for index, player in enumerate(players):
         team = -1 if player.team_id is None else int(player.team_id)
         facing = 0 if player.facing is None else (1 if player.facing else -1)

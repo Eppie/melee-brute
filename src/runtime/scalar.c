@@ -440,7 +440,9 @@ static void configure_headless_ground_schedule(
         if ((spec->runtime_animation_mask & map_bit) == 0) {
             msl_ground_use_headless_epoch_proc(gp->gobj);
         }
-        if ((spec->static_stage_proc_mask & map_bit) != 0) {
+        if ((spec->static_stage_proc_mask & map_bit) != 0 &&
+            !(match->config.stage_flags & MSL_STAGE_STADIUM_TRANSFORMATIONS))
+        {
             msl_ground_remove_priority4_procs(gp->gobj);
         } else {
             msl_ground_remove_null_post_proc(gp->gobj);
@@ -862,6 +864,19 @@ int msl_core_game_data_init(MslCoreGameData* game_data, const char* data_root)
     Fighter_LoadCommonData();
     Player_80036DD8();
     Item_80266FA8();
+    // Older extracts support frozen Stadium only. Check once before
+    // sealing GameData so a missing terrain can never trigger mid-game I/O.
+    game_data->has_stadium_archives = true;
+    for (int i = 1; i <= 4; ++i) {
+        char path[MSL_CORE_DATA_ROOT_CAPACITY + 16];
+        snprintf(path, sizeof(path), "%s/GrPs%d.dat", game_data->root, i);
+        FILE* archive = fopen(path, "rb");
+        if (archive == NULL) {
+            game_data->has_stadium_archives = false;
+            break;
+        }
+        fclose(archive);
+    }
     if (preload_supported_game_data(game_data) != 0) {
         return -1;
     }
@@ -1059,6 +1074,12 @@ static int match_construct(MslCoreMatch* match,
         return -1;
     }
 #ifdef MSL_CORE_NATIVE
+    if ((config->stage_flags & MSL_STAGE_STADIUM_TRANSFORMATIONS) &&
+        (config->stage_id != MSL_CORE_STAGE_POKEMON_STADIUM ||
+         !game_data->has_stadium_archives))
+    {
+        return -1;
+    }
     msl_reloc_begin_match(match);
 #endif
     init_hsd();
@@ -1154,7 +1175,7 @@ static int match_construct(MslCoreMatch* match,
                               match->config.ucf_shield_drop_extended_enabled,
                               match->config.ucf_shield_drop_084_enabled);
     msl_camera_state_init(&match->camera);
-    msl_slippi_state_init(&match->slippi, match->config.stage_event_streams);
+    msl_slippi_state_init(&match->slippi, match->config.stage_flags & 3);
 
     msl_effect_match_init(&game_data->effects, &match->effects);
     // Standard versus creates the source camera owner before stage/fighters.
@@ -1236,6 +1257,11 @@ static int match_construct(MslCoreMatch* match,
     Ground_801C1E94();
     spec->source->OnInit();
     spec->source->OnLoad();
+#ifdef MSL_CORE_NATIVE
+    if (match->config.stage_flags & MSL_STAGE_STADIUM_TRANSFORMATIONS) {
+        msl_stadium_reserve_transformations();
+    }
+#endif
     configure_headless_ground_schedule(match, spec);
     // refs/melee/src/melee/gm/gm_16AE.c::fn_8016DCC0 and fn_8016E730.
     // Player_InitAllPlayers initializes each slot's statistics state.
@@ -1588,6 +1614,11 @@ static int preload_match_configuration(MslCoreGameData* game_data,
     memset(&config, 0, sizeof(config));
     memset(&previous_input, 0, sizeof(previous_input));
     config.stage_id = stage_id;
+    if (stage_id == MSL_CORE_STAGE_POKEMON_STADIUM &&
+        game_data->has_stadium_archives)
+    {
+        config.stage_flags = MSL_STAGE_STADIUM_TRANSFORMATIONS;
+    }
     config.frame_id = -123;
     config.frame_pre_random_seed = 1;
     config.initial_random_seed = 1;
@@ -2349,12 +2380,37 @@ static void publish_render_matrices(HSD_JObj* jobj)
 
 static void bind_step_owners(MslCoreMatch* match)
 {
-    msl_core_bind_match(match);
+    // The core context already points into this match on consecutive
+    // scalar steps. A reset, restore, or owner change rebinds those
+    // pointers. Publish the separate subsystem bindings in either case.
+#ifdef MSL_CORE_NATIVE
+    if (msl_core_try_active_match() != match ||
+        msl_core_context_game_data != match->game_data)
+#endif
+    {
+        msl_core_bind_match(match);
+    }
     msl_core_bind_match_rules(&match->rules);
     msl_camera_state_bind(&match->camera);
     msl_effect_projection_bind(&match->game_data->effects, &match->effects);
     msl_slippi_state_bind(&match->slippi);
     bind_stage_match(match);
+}
+
+// The normal spawn collision probe (ft_80082A68) leaves a swept position
+// even when the fighter starts airborne. Slippi Playback restores both ECB
+// positions from physics on its first frame. Without this, 80043754 may
+// subdivide the first entry movement and round it differently. The neutral
+// spawn already supplies the facing and static position. No replay data
+// or subsequent resync is involved. Recording uses the ordinary setup.
+// refs/slippi-ssbm-asm/Playback/Core/RestoreGameFrame.asm, SkipPercentageRestore.
+static void msl_playback_spawn(Fighter_GObj* gobj)
+{
+    Fighter* fp = GET_FIGHTER(gobj);
+    fp->coll_data.cur_pos = fp->cur_pos;
+    fp->coll_data.last_pos = fp->cur_pos;
+    fp->mv.co.entry.x4 = fp->cur_pos.y;
+    fp->coll_data.x38 = mpColl_804D64AC;
 }
 
 static void bind_scheduler_owners(MslCoreMatch* match)
@@ -2410,6 +2466,14 @@ int msl_core_match_step_prepare(MslCoreMatch* match,
             grStadium_801D4040();
         } else if (match->frame_id == -124) {
             grStadium_801D4084();
+            if (match->config.slippi_patches & MSL_PATCH_PLAYBACK_SPAWN) {
+                for (i = 0; i < match->config.num_players; ++i) {
+                    msl_playback_spawn(match->fighters[i]);
+                    if (match->follower_fighters[i] != NULL) {
+                        msl_playback_spawn(match->follower_fighters[i]);
+                    }
+                }
+            }
         } else if (match->frame_id == -1) {
             grStadium_801D4150();
         }

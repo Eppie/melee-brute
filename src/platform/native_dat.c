@@ -160,7 +160,7 @@ static void require_dat_initialization(const char* operation)
     }
 }
 
-void msl_native_dat_for_each_figa(void (*visit)(FigaTree*, void*),
+void msl_native_dat_for_each_figa(void (*visit)(FigaTree*, const char*, void*),
                                   void* visit_context)
 {
     uint32_t archive_index;
@@ -179,7 +179,7 @@ void msl_native_dat_for_each_figa(void (*visit)(FigaTree*, void*),
             if (length >= 9 &&
                 strcmp(public->symbol + length - 9, "_figatree") == 0)
             {
-                visit(public->address, visit_context);
+                visit(public->address, public->symbol, visit_context);
             }
         }
     }

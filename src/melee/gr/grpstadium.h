@@ -13,6 +13,10 @@ typedef enum {
     PsType_Display = 1,
 } StadiumGrType;
 
+#ifdef MSL_CORE_NATIVE
+void msl_stadium_reserve_transformations(void);
+#endif
+
 /* 1D1018 */ void grStadium_OnDemoInit(int);
 /* 1D101C */ void grStadium_OnInit(void);
 /* 1D10C8 */ void grStadium_OnLoad(void);

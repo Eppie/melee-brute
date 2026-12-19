@@ -1125,7 +1125,7 @@ static int build_match_config(const ReplayView* replay, const FrameRows* rows,
   config->ucf_sdi_enabled = (uint8_t)ucf_sdi_enabled;
   config->ucf_shield_drop_extended_enabled = (uint8_t)ucf_shield_drop_extended_enabled;
   config->ucf_shield_drop_084_enabled = (uint8_t)ucf_shield_drop_084_enabled;
-  config->stage_event_streams = (replay->fod_platform_list != NULL ? 1U : 0U) |
+  config->stage_flags = (replay->fod_platform_list != NULL ? 1U : 0U) |
                                 (replay->dreamland_whispy_list != NULL ? 2U : 0U);
   for (i = 0; i < replay->num_players; ++i) {
     const ReplayPlayer* player = &replay->players[i];
@@ -2731,7 +2731,7 @@ static PyObject* write_benchmark_case(PyObject* self, PyObject* args, PyObject* 
 
   // The benchmark is an ordinary free-running workload: the replay supplies
   // controller inputs, not per-frame Slippi RNG or moving-stage authority.
-  header.config.stage_event_streams = 0;
+  header.config.stage_flags = 0;
   memcpy(header.magic, msl_core_benchmark_case_magic, sizeof(header.magic));
   header.version = MSL_CORE_BENCHMARK_CASE_VERSION;
   header.header_size = sizeof(header);

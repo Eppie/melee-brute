@@ -31,7 +31,10 @@ bool msl_slippi_fod_platform_height(u8 platform, f32 source_height,
                                     f32* height, bool* changed);
 bool msl_slippi_dreamland_whispy_direction(u8* direction);
 void msl_slippi_apply_fighter_pre_random_seed(void);
+struct MslReplayPreFrame;
+void msl_slippi_record_into(struct MslReplayPreFrame* output);
 void msl_slippi_apply_cpu_input(struct Fighter* fp);
+void msl_slippi_pre_frame(struct Fighter* fp);
 void msl_slippi_lcancel_set(struct Fighter* fp, u8 value);
 u8 msl_slippi_lcancel_get(const struct Fighter* fp);
 

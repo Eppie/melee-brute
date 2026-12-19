@@ -336,6 +336,17 @@ static void write_stage(const MslCoreMatch* match,
                         ground->gv.izumi3.xD0);
             }
         }
+    } else if (match->config.stage_flags & MSL_STAGE_STADIUM_TRANSFORMATIONS) {
+        // Recording/Stages/SendStadiumInfo.asm reads the controller's
+        // phase and target terrain, including the warning before it rises.
+        for (i = 0; i < MSL_CORE_STAGE_GROUND_CAPACITY; ++i) {
+            const Ground* ground = &match->stage_ground[i];
+            if (match->stage_ground_used[i] && ground->map_id == 2) {
+                output->stadium_phase = ground->u.stadium.xDC;
+                output->stadium_type = ground->u.stadium.xDE;
+                break;
+            }
+        }
     } else if (match->config.stage_id == MSL_STAGE_DREAM_LAND_N64) {
         for (i = 0; i < MSL_CORE_STAGE_GROUND_CAPACITY; ++i) {
             const Ground* ground = &match->stage_ground[i];

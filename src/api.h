@@ -22,6 +22,23 @@ enum {
 
 typedef struct MslBatch MslBatch;
 
+/* Slippi SendGamePreFrame at GALE01 0x8006B0E0, before input edges. */
+typedef struct MslReplayPreFighter {
+  uint32_t random_seed, buttons;
+  uint16_t action_id;
+  uint8_t present, reserved;
+  float pos_x, pos_y, facing, percent;
+  float stick_x, stick_y, cstick_x, cstick_y, trigger;
+  float physical_l, physical_r;
+  uint16_t physical_buttons;
+  int8_t raw_x, raw_y, raw_cx, raw_cy;
+  uint8_t reserved_end[2];
+} MslReplayPreFighter;
+
+typedef struct MslReplayPreFrame {
+  MslReplayPreFighter leaders[MSL_MAX_PLAYERS], followers[MSL_MAX_PLAYERS];
+} MslReplayPreFrame;
+
 typedef enum MslResult {
   MSL_OK = 0,
   MSL_INVALID_ARGUMENT = 1,
@@ -29,6 +46,47 @@ typedef enum MslResult {
   MSL_INVALID_STATE = 3,
   MSL_INCOMPATIBLE = 4,
 } MslResult;
+
+/* Optional caller-owned buffer of batch size. Selected lanes are overwritten
+ * at each reset or step. Pass NULL to detach before releasing the buffer. */
+MSL_API MslResult msl_batch_record_pre_frames(MslBatch* batch, MslReplayPreFrame* frames);
+
+/* Last damage contact per main fighter, indexed by match and source player.
+ * Optional training diagnostics, independent of the policy observation ABI. */
+typedef struct MslHitCredit {
+  uint16_t instance_hit_by;
+  uint16_t attack_instance;
+  uint8_t source_player;
+  uint8_t landed_move;
+} MslHitCredit;
+MSL_API MslResult msl_batch_hit_credit(const MslBatch* batch, MslHitCredit* output);
+
+/* Resolved body hit per physical victim on the current step. kind is 0 for
+ * no impact, 1 for a fighter, 2 for an item and 3 for the environment. */
+typedef struct MslDamageHit {
+  uint16_t action;
+  uint8_t kind, source_player, hitbox, reserved;
+} MslDamageHit;
+MSL_API MslResult msl_batch_record_damage_hits(MslBatch* batch, MslDamageHit* output);
+
+/* Optional identity of the item that won the body hit, sampled before
+ * destruction. Supply [lane][MSL_MAX_PLAYERS] by physical victim, or NULL
+ * to detach. The caller owns the storage. Each step clears its lane. */
+typedef struct MslItemHit {
+  uint32_t spawn_id;
+  uint16_t type;
+  int8_t owner;
+  uint8_t valid;
+} MslItemHit;
+MSL_API MslResult msl_batch_record_item_hits(MslBatch* batch, MslItemHit* output);
+
+/* Optional native throw-release diagnostics, [lane][player]. The caller owns
+ * the storage for the lifetime of the attachment. Each step clears its lane. */
+typedef struct MslThrowDI {
+  uint32_t valid;
+  float stick_x, stick_y, before_x, before_y, after_x, after_y;
+} MslThrowDI;
+MSL_API MslResult msl_batch_record_throw_di(MslBatch* batch, MslThrowDI* output);
 
 typedef enum MslCharacter {
   MSL_CHARACTER_MARIO = 0,
@@ -126,6 +184,8 @@ typedef struct MslMatchConfig {
   uint8_t viewpoint_player;
   uint8_t ucf_cardinals;
   MslPlayerConfig players[MSL_MAX_PLAYERS];
+  uint8_t stadium_transformations; // Slippi preloaded transformations on Stadium only.
+  uint8_t playback_spawn; // Apply Slippi Playback's first-frame collision reset.
 } MslMatchConfig;
 
 typedef struct MslInputPlayer {
@@ -211,7 +271,9 @@ typedef struct MslObservationStage {
   MslObservationRandall randall;
   MslObservationFodPlatforms fod_platforms;
   uint8_t whispy; // MSL_WHISPY_*; NONE outside Dream Land.
-  uint8_t _pad0[3];
+  uint8_t stadium_phase; // Slippi 0x41 phase, 0 when stable.
+  uint8_t stadium_type; // 3 fire, 4 grass, 5 normal, 6 rock, 9 water. 0 if disabled.
+  uint8_t _pad0;
 } MslObservationStage;
 
 typedef struct MslObservation {
@@ -288,7 +350,7 @@ MSL_API MslResult msl_batch_copy(MslBatch* destination, const MslBatch* source,
 // MSL_CHECKPOINT_PAGE_SIZE-byte pages of environment memory to copy; NULL copies all of them.
 // msl_batch_diff_pages sets page_flags[i] for each page that differs from the checkpoint. A
 // checkpoint is only valid for the environment it was taken from, until that environment is reset,
-// restored or copied into.
+// restored or copied into. Query its size again after such an operation. It depends on the match.
 MSL_API MslResult msl_batch_checkpoint_size(const MslBatch* batch, uint32_t env_index,
                                             size_t* required_size);
 MSL_API MslResult msl_batch_checkpoint(const MslBatch* batch, uint32_t env_index, void* buffer,

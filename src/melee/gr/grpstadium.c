@@ -38,7 +38,11 @@
 #include <melee/mp/mplib.h>
 #include <melee/pl/player.h>
 #ifdef MSL_CORE_HOSTED
+#include <melee/mp/mpisland.h>
+#include <sysdolphin/baselib/gobjplink.h>
+#include <runtime/match.h>
 #include <runtime/context.h>
+#include <runtime/scalar.h>
 #include <runtime/source_state.h>
 #endif
 
@@ -212,6 +216,14 @@ bool grStadium_801D10F0(void)
  * Creates a specific sub-type of Ground_GObj for Pokemon Stadium
  * (e.g. id=1 for the jumbotron display)
  */
+#ifdef MSL_CORE_HOSTED
+static void msl_stadium_frozen_update(Ground_GObj* gobj)
+{
+    lb_800115F4();
+    Ground_801C2FE0(gobj);
+}
+#endif
+
 Ground_GObj* grStadium_801D10F8(StadiumGrType id)
 {
     Ground_GObj* gobj;
@@ -234,7 +246,15 @@ Ground_GObj* grStadium_801D10F8(StadiumGrType id)
             cb->callback0(gobj);
         }
         if (cb->callback2 != NULL) {
-            HSD_GObj_SetupProc(gobj, cb->callback2, 4);
+#ifdef MSL_CORE_HOSTED
+            if (id == 2 && !(msl_core_active_match()->config.stage_flags &
+                             MSL_STAGE_STADIUM_TRANSFORMATIONS)) {
+                HSD_GObj_SetupProc(gobj, msl_stadium_frozen_update, 4);
+            } else
+#endif
+            {
+                HSD_GObj_SetupProc(gobj, cb->callback2, 4);
+            }
         }
     } else {
         OSReport("%s:%d: couldn t get gobj(id=%d)\n", __FILE__, 0x120, id);
@@ -266,6 +286,9 @@ void grStadium_801D1290(Ground_GObj* gobj)
 #ifdef MSL_CORE_HOSTED
     // Screen transitions consume RNG; image and text objects stay absent.
     grStadium_801D2278(gobj);
+    if (msl_core_active_match()->config.stage_flags & MSL_STAGE_STADIUM_TRANSFORMATIONS) {
+        Ground_801C10B8(gobj, fn_801D11E4);
+    }
     return;
 #else
     HSD_MObj* mobj;
@@ -338,11 +361,7 @@ void grStadium_801D13E0(Ground_GObj* gobj)
         gr->u.stadium.xCC = HSD_MemAlloc(0x50000);
     }
 #else
-    // Frozen Stadium's hosted owner disables the transformation loader in
-    // grStadium_801D1518. Its 320 KiB DVD scratch buffer is therefore never
-    // read by gameplay and must not be replicated in every environment.
-    // refs/melee/src/melee/gr/grpstadium.c::{grStadium_801D1518,
-    //   grStadium_801D2344}
+    // Hosted transformations read immutable preloaded archives, not DVD scratch.
 #endif
     gr->u.stadium.xC4_b1 = false;
     gr->u.stadium.xD0 = NULL;
@@ -353,6 +372,9 @@ void grStadium_801D13E0(Ground_GObj* gobj)
     gr->u.stadium.xE2 = -1;
     gr->u.stadium.xE4 = grStadium_801D10F8(gr->u.stadium.xDE);
     gr->u.stadium.xE8 = NULL;
+#ifdef MSL_CORE_HOSTED
+    gr->u.stadium.msl_preloaded_type = 0;
+#endif
     var_r27 = yaku->x4;
     temp_r28 = yaku->x0;
     if (var_r27 > yaku->x0) {
@@ -2026,8 +2048,10 @@ bool grStadium_801D42B8(void)
     if (gp->u.stadium.xC4_b1) {
         return false;
     }
+#ifndef MSL_CORE_HOSTED
     gp->u.stadium.xD0 =
         grDatFiles_801C6478(gp->u.stadium.xCC, gp->u.stadium.xC8);
+#endif
     return true;
 }
 #pragma pop
@@ -2043,6 +2067,38 @@ char* datfiles[] = {
     "GrPs3.dat",
     "GrPs4.dat",
 };
+
+#ifdef MSL_CORE_NATIVE
+static Ground_GObj* msl_stadium_reserve_actor(int map_id)
+{
+    Ground_GObj* actor = msl_ground_create_unregistered_actor(map_id);
+    HSD_ASSERT(2091, actor != NULL);
+    grAnime_801C8138(actor, map_id, 0);
+    HSD_GObj_SetupProc(actor, grPs_803E126C[map_id].callback2, 4);
+    return actor;
+}
+
+void msl_stadium_reserve_transformations(void)
+{
+    static const int map_ids[] = { 3, 4, 9, 6 };
+    msl_mp_island_reserve_dynamic();
+    for (size_t i = 0; i < ARRAY_SIZE(map_ids); ++i) {
+        int map_id = map_ids[i];
+        grDatFiles_801C6038(datfiles[i], 1, 0);
+        // OnInit binds and moves collision joints. The CPU can see their
+        // islands even while disabled, so reserve the actor resources alone.
+        Ground_GObj* actor = msl_stadium_reserve_actor(map_id);
+        if (map_id == 9) {
+            Ground_GObj* platform = msl_stadium_reserve_actor(7);
+            Ground_GObj* platform_end = msl_stadium_reserve_actor(8);
+            HSD_GObjPLink_80390228(platform_end);
+            HSD_GObjPLink_80390228(platform);
+        }
+        HSD_GObjPLink_80390228(actor);
+        grAnime_801C65B0(grDatFiles_801C6330(map_id));
+    }
+}
+#endif
 
 static struct VecScalar {
     Vec3 vec;
@@ -2129,14 +2185,18 @@ void grStadium_801D435C(Ground_GObj* arg0)
     }
 }
 
+static inline int msl_stadium_draw_transformation(s16 previous)
+{
+    const int transformations[] = { 3, 4, 6, 9 };
+    int type;
+    do {
+        type = transformations[HSD_Randi(ARRAY_SIZE(transformations))];
+    } while (type == previous);
+    return type;
+}
+
 void grStadium_801D4548(Ground_GObj* gobj)
 {
-#ifdef MSL_CORE_HOSTED
-    // External/Frozen PS/Core/FreezePokemon.asm replaces the transformation
-    // decision at retail 0x801D45FC with a branch to 0x801D4FD8.
-    (void) gobj;
-    return;
-#else
     s32 sp6C;
     s32 sp68;
     s32 sp64;
@@ -2212,15 +2272,27 @@ void grStadium_801D4548(Ground_GObj* gobj)
     }
 
     switch (temp_r31->u.stadium.xDC) {
-    case 0:
+    case 0: {
+#ifdef MSL_CORE_HOSTED
+        // Slippi draws at 801D45EC, at the start of normal form's countdown.
+        const bool preload = msl_slippi_patch(MSL_PATCH_STADIUM_PRELOAD);
+        if (preload && !temp_r31->u.stadium.msl_preloaded_type) {
+            temp_r31->u.stadium.msl_preloaded_type =
+                msl_stadium_draw_transformation(temp_r31->u.stadium.xE2);
+        }
+#endif
         temp_r3_4 = temp_r31->u.stadium.xD8;
         temp_r31->u.stadium.xD8 = temp_r3_4 - 1;
         if (temp_r3_4 < 0) {
             if (temp_r31->u.stadium.xDE == 5) {
-                int sp60[] = { 3, 4, 6, 9 };
-                do {
-                    var_r4 = sp60[HSD_Randi(ARRAY_SIZE(sp60))];
-                } while (temp_r31->u.stadium.xE2 == var_r4);
+#ifdef MSL_CORE_HOSTED
+                if (preload) {
+                    var_r4 = temp_r31->u.stadium.msl_preloaded_type;
+                } else
+#endif
+                {
+                    var_r4 = msl_stadium_draw_transformation(temp_r31->u.stadium.xE2);
+                }
             } else {
                 var_r4 = 5;
             }
@@ -2249,12 +2321,22 @@ void grStadium_801D4548(Ground_GObj* gobj)
             gp = GET_GROUND(map_gobj);
             HSD_ASSERT(0x99B, gp);
             gp->u.stadium.xC4_b1 = true;
+#ifdef MSL_CORE_HOSTED
+            // Online/Core/Hacks/Stadium/{StadiumFileLoad,GrPsxIsValid}.asm
+            grDatFiles_801C6038(datfiles[var_r29], 1, 0);
+            gp->u.stadium.xD0 = grDatFiles_801C6330(var_r4);
+            gp->u.stadium.xC4_b1 = false;
+            // The preload patch skips the separate DVD wait frame.
+            temp_r31->u.stadium.xDC = preload ? 2 : 1;
+#else
             lbFile_80016580(datfiles[var_r29], (u32) gp->u.stadium.xCC,
                             (void*) &gp->u.stadium.xC8, fn_801D4220, NULL);
             temp_r31->u.stadium.xDC = 1;
+#endif
             return;
         }
         break;
+    }
     case 1:
         if (grStadium_801D42B8()) {
             temp_r31->u.stadium.xDC = 2;
@@ -2262,7 +2344,7 @@ void grStadium_801D4548(Ground_GObj* gobj)
         }
         break;
     case 2:
-        temp_r31->u.display.xD8 = NULL;
+        temp_r31->u.stadium.xD8 = 0;
         temp_r3_6 = Ground_801C2BA4(1);
         if (temp_r3_6 != NULL) {
             temp_r0_2 = temp_r31->u.stadium.xDE;
@@ -2286,7 +2368,7 @@ void grStadium_801D4548(Ground_GObj* gobj)
         temp_r31->u.stadium.xDC = 3;
         return;
     case 3:
-        if (++temp_r31->u.stadium.xD8 > yaku->x10) {
+        if (temp_r31->u.stadium.xD8++ > yaku->x10) {
             temp_r6 = GET_GROUND(temp_r31->u.stadium.xE4);
             temp_r6->u.stadium.xC4_b1 = true;
             temp_r31->u.stadium.xDC = 4;
@@ -2369,6 +2451,10 @@ void grStadium_801D4548(Ground_GObj* gobj)
         temp_r3_9->u.stadium.xC4_b0 = true;
         mpLib_80058560();
         if (temp_r31->u.stadium.xDE == 5) {
+#ifdef MSL_CORE_HOSTED
+            // Slippi resets the preload flag at 801D4F14 on return to normal.
+            temp_r31->u.stadium.msl_preloaded_type = 0;
+#endif
             temp_r31->u.stadium.xD8 = randi_between_2(yaku->x0, yaku->x4);
             grAnime_801C65B0((void*) temp_r31->u.stadium.xCC);
             mpLib_800575B0(0x55);
@@ -2379,7 +2465,6 @@ void grStadium_801D4548(Ground_GObj* gobj)
         temp_r31->u.stadium.xDC = 0;
         break;
     }
-#endif
 }
 
 /**

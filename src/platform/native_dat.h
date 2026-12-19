@@ -241,7 +241,7 @@ EF_EffectDesc* msl_native_effect_models(HSD_Archive* archive,
 void msl_native_dat_finish_initialization(void);
 int msl_native_dat_owns(const void* pointer);
 void msl_native_dat_context_destroy(MslNativeDatContext* context);
-void msl_native_dat_for_each_figa(void (*visit)(FigaTree*, void*),
+void msl_native_dat_for_each_figa(void (*visit)(FigaTree*, const char*, void*),
                                   void* context);
 
 static inline const Quaternion*
