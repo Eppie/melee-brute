@@ -23,8 +23,8 @@
 
 #include "runtime/stage_params.h"
 
-static void itArwinglaser_UnkMotion2_Anim(Item_GObj*);
-static void itArwinglaser_UnkMotion3_Anim(Item_GObj*);
+static bool itArwinglaser_UnkMotion2_Anim(Item_GObj*);
+static bool itArwinglaser_UnkMotion3_Anim(Item_GObj*);
 static void itArwinglaser_UnkMotion2_Phys(Item_GObj*);
 static void itArwinglaser_UnkMotion3_Phys(Item_GObj*);
 static bool itArwinglaser_UnkMotion2_Coll(Item_GObj*);
@@ -32,16 +32,16 @@ static bool itArwinglaser_UnkMotion3_Coll(Item_GObj*);
 static bool itArwinglaser_UnkMotion5_Coll(Item_GObj*);
 
 ItemStateTable it_803F8DE8[] = {
-    { 0, (HSD_GObjPredicate) (Event) itArwinglaser_UnkMotion2_Anim,
+    { 0, itArwinglaser_UnkMotion2_Anim,
       (HSD_GObjEvent) itArwinglaser_UnkMotion2_Phys,
       itArwinglaser_UnkMotion2_Coll },
-    { 1, (HSD_GObjPredicate) (Event) itArwinglaser_UnkMotion3_Anim,
+    { 1, itArwinglaser_UnkMotion3_Anim,
       (HSD_GObjEvent) itArwinglaser_UnkMotion3_Phys,
       itArwinglaser_UnkMotion3_Coll },
-    { 2, (HSD_GObjPredicate) (Event) itArwinglaser_UnkMotion2_Anim,
+    { 2, itArwinglaser_UnkMotion2_Anim,
       (HSD_GObjEvent) itArwinglaser_UnkMotion2_Phys,
       itArwinglaser_UnkMotion2_Coll },
-    { 3, (HSD_GObjPredicate) (Event) itArwinglaser_UnkMotion3_Anim,
+    { 3, itArwinglaser_UnkMotion3_Anim,
       (HSD_GObjEvent) itArwinglaser_UnkMotion3_Phys,
       itArwinglaser_UnkMotion3_Coll },
     { 4, NULL, NULL, itArwinglaser_UnkMotion5_Coll },
@@ -336,7 +336,8 @@ void it_802E7A4C(Item_GObj* gobj)
     Item_80268E5C(gobj, item->xDD4_itemVar.arwinglaser.xE38, 2);
 }
 
-static void itArwinglaser_UnkMotion2_Anim(Item_GObj* gobj)
+// Both callbacks leave the life timer predicate in r3 (802E7AE0/802E7B2C).
+static bool itArwinglaser_UnkMotion2_Anim(Item_GObj* gobj)
 {
     Item* ip = GET_ITEM(gobj);
 
@@ -344,16 +345,16 @@ static void itArwinglaser_UnkMotion2_Anim(Item_GObj* gobj)
     if (it_80272C6C(gobj) == 0) {
         ip->xDD4_itemVar.arwinglaser.xE30 = 1;
     }
-    it_80273130(gobj);
+    return it_80273130(gobj);
 }
 
-static void itArwinglaser_UnkMotion3_Anim(Item_GObj* gobj)
+static bool itArwinglaser_UnkMotion3_Anim(Item_GObj* gobj)
 {
     Item* ip = GET_ITEM(gobj);
 
     ip->xDD4_itemVar.arwinglaser.xE24 = ip->xDD4_itemVar.arwinglaser.xE18;
     ip->xDD4_itemVar.arwinglaser.xE30 = 1;
-    it_80273130(gobj);
+    return it_80273130(gobj);
 }
 
 static void itArwinglaser_UnkMotion2_Phys(Item_GObj* gobj)

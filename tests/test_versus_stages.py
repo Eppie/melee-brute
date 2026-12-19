@@ -32,7 +32,7 @@ def test_venom_background_joints_survive_animation_and_restore():
         assert np.isfinite(first["slots"]["pos_y"][:2]).all()
 
 
-def _fox_marth_trace(stage, frames, seed=671513):
+def _fox_marth_frame(stage, frames, seed=671513):
     """Replay two independently generated input streams from the countdown."""
     config = msl.MatchConfig(
         stage=stage, seed=seed, playback_spawn=True, ucf_cardinals_1_0_enabled=False,
@@ -55,7 +55,23 @@ def _fox_marth_trace(stage, frames, seed=671513):
             resets, _ = game.step_and_reset()
             assert not resets.any()
         assert game.current_frame[0]["frame_id"] == frames
-        return game.current_frame[0]["slots"][:2].copy()
+        return game.current_frame[0].copy()
+
+
+def _fox_marth_trace(stage, frames, seed=671513):
+    return _fox_marth_frame(stage, frames, seed)["slots"][:2]
+
+
+def test_corneria_laser_and_both_wings_stay_active_until_the_blast_zone():
+    # The first shot appears on frame 816 and leaves the stage after 862.
+    items = _fox_marth_frame(msl.Stage.CORNERIA, 862)["items"]
+    shot = items[(items["exists"] != 0) & (items["spawn_id"] == 15)]
+    assert len(shot) == 1 and shot[0]["type"] == 234
+    assert shot[0]["pos_x"] == np.float32(-250.6826629638672)
+    assert shot[0]["pos_y"] == np.float32(335.825439453125)
+    wings = items[(items["exists"] != 0) & np.isin(items["spawn_id"], [16, 17])]
+    assert sorted(wings["state"]) == [4, 5]
+    assert (wings["pos_x"] == shot[0]["pos_x"]).all()
 
 
 def test_mute_city_track_hit_uses_the_contact_damage():
