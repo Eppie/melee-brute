@@ -765,13 +765,10 @@ void grVenom_80204428(Ground_GObj* gobj)
     Ground* gp = GET_GROUND(gobj);
     PAD_STACK(8);
 
-    gp->gv.venom2.xC4 = Ground_801C3FA4(gobj, 4);
-    gp->gv.venom2.xC8 = Ground_801C3FA4(gobj, 0xE);
-    gp->gv.venom2.xCC = Ground_801C3FA4(gobj, 0x10);
-    gp->gv.venom2.xD0 = Ground_801C3FA4(gobj, 0x11);
-    gp->gv.venom2.xD4 = Ground_801C3FA4(gobj, 0x12);
-    gp->gv.venom2.xD8 = Ground_801C3FA4(gobj, 0x13);
-    gp->gv.venom2.xDC = Ground_801C3FA4(gobj, 0x15);
+    static const int ids[] = { 4, 0xE, 0x10, 0x11, 0x12, 0x13, 0x15 };
+    for (int i = 0; i < ARRAY_SIZE(ids); ++i) {
+        gp->gv.venom2.background[i] = Ground_801C3FA4(gobj, ids[i]);
+    }
 
     gp->gv.venom2.xE0_state.x0.b0 = 0;
     gp->gv.venom2.xE0_state.x0.b1 = 0;
@@ -781,7 +778,7 @@ void grVenom_80204428(Ground_GObj* gobj)
     gp->gv.venom2.xE0_state.x0.b5 = 0;
     gp->gv.venom2.xE0_state.x0.b6 = 0;
 
-    gp->gv.venom.x20.xE4 = 0.0F;
+    gp->gv.venom2.previous_frame = 0.0F;
 
     Ground_801C5440(gp, 0, 0x6B6C3);
     mpLib_80057BC0(2);
@@ -798,31 +795,27 @@ void grVenom_8020454C(Ground_GObj* gobj)
     {
         Vec3 position;
         bool visible;
-        Ground* gp;
-        int i = 0;
-        Ground* gp_save = (gp = gobj->user_data);
+        Ground* gp = gobj->user_data;
         float lo = 1000.0F;
         float hi = -60000.0F;
 
-        do {
-            if (gp->gv.venom2.xC4 != NULL) {
-                lb_8000B1CC(gp->gv.venom2.xC4, NULL, &position);
+        for (int i = 0; i < ARRAY_SIZE(gp->gv.venom2.background); ++i) {
+            HSD_JObj* joint = gp->gv.venom2.background[i];
+            if (joint != NULL) {
+                lb_8000B1CC(joint, NULL, &position);
                 visible = true;
                 if (!(position.z < lo) && !(position.z > hi)) {
                     visible = false;
                 }
-                if (HSD_JObjGetFlags(gp->gv.venom2.xC4) & JOBJ_HIDDEN) {
+                if (HSD_JObjGetFlags(joint) & JOBJ_HIDDEN) {
                     if (visible) {
-                        HSD_JObjClearFlagsAll(gp->gv.venom2.xC4, JOBJ_HIDDEN);
+                        HSD_JObjClearFlagsAll(joint, JOBJ_HIDDEN);
                     }
                 } else if (!visible) {
-                    HSD_JObjSetFlagsAll(gp->gv.venom2.xC4, JOBJ_HIDDEN);
+                    HSD_JObjSetFlagsAll(joint, JOBJ_HIDDEN);
                 }
             }
-            i++;
-            gp = (Ground*) (&gp->gobj);
-        } while (i < 7);
-        gp = gp_save;
+        }
 
         if (grAnime_801C84A4(gobj, 0, 7)) {
             Ground_GObj* lgobj = Ground_801C498C();
@@ -853,78 +846,78 @@ void grVenom_8020454C(Ground_GObj* gobj)
             HSD_AObj* a = grAnime_801C8318(gobj, 0, 7);
             if (a != NULL) {
                 float frame = HSD_AObjGetCurrFrame(a);
-                if ((gp->gv.venom.x20.xE4 < 1033.0F && 1033.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 1086.0F && 1086.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 1185.0F && 1185.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 1238.0F && 1238.0F <= frame))
+                if ((gp->gv.venom2.previous_frame < 1033.0F && 1033.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 1086.0F && 1086.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 1185.0F && 1185.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 1238.0F && 1238.0F <= frame))
                 {
                     Ground_801C53EC(0x6B6C5);
                 }
-                if ((gp->gv.venom.x20.xE4 < 1063.0F && 1063.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 1116.0F && 1116.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 1215.0F && 1215.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 1268.0F && 1268.0F <= frame))
+                if ((gp->gv.venom2.previous_frame < 1063.0F && 1063.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 1116.0F && 1116.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 1215.0F && 1215.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 1268.0F && 1268.0F <= frame))
                 {
                     Ground_801C53EC(0x6B6C6);
                 }
-                if ((gp->gv.venom.x20.xE4 < 2460.0F && 2460.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 6440.0F && 6440.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 9330.0F && 9330.0F <= frame))
+                if ((gp->gv.venom2.previous_frame < 2460.0F && 2460.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 6440.0F && 6440.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 9330.0F && 9330.0F <= frame))
                 {
                     gp->gv.venom2.xE0_state.x0.b6 = true;
                 }
-                if ((gp->gv.venom.x20.xE4 < 2460.0F && 2460.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 2747.0F && 2747.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 3030.0F && 3030.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 3393.0F && 3393.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 3727.0F && 3727.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 6440.0F && 6440.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 6880.0F && 6880.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 9330.0F && 9330.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 9600.0F && 9600.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 9835.0F && 9835.0F <= frame))
+                if ((gp->gv.venom2.previous_frame < 2460.0F && 2460.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 2747.0F && 2747.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 3030.0F && 3030.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 3393.0F && 3393.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 3727.0F && 3727.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 6440.0F && 6440.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 6880.0F && 6880.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 9330.0F && 9330.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 9600.0F && 9600.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 9835.0F && 9835.0F <= frame))
                 {
                     Ground_801C53EC(0x6B6C7);
                 }
-                if ((gp->gv.venom.x20.xE4 < 4070.0F && 4070.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 < 7220.0F && 7220.0F <= frame) ||
-                    (gp->gv.venom.x20.xE4 > frame))
+                if ((gp->gv.venom2.previous_frame < 4070.0F && 4070.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame < 7220.0F && 7220.0F <= frame) ||
+                    (gp->gv.venom2.previous_frame > frame))
                 {
                     gp->gv.venom2.xE0_state.x0.b6 = false;
                 }
-                if (gp->gv.venom.x20.xE4 < 4200 && 4200 <= frame) {
+                if (gp->gv.venom2.previous_frame < 4200 && 4200 <= frame) {
                     gp->gv.venom2.xE0_state.x0.b0 = true;
                 }
-                if (gp->gv.venom.x20.xE4 < 3800 && 3800 <= frame) {
+                if (gp->gv.venom2.previous_frame < 3800 && 3800 <= frame) {
                     gp->gv.venom2.xE0_state.x0.b1 = true;
                 }
-                if (gp->gv.venom.x20.xE4 < 4400 && 4400 <= frame) {
+                if (gp->gv.venom2.previous_frame < 4400 && 4400 <= frame) {
                     Ground_801C5440(gp, 0, 0x6B6C4);
                     gp->gv.venom2.xE0_state.x0.b2 = true;
                     mpJointListAdd(2);
                 }
-                if (gp->gv.venom.x20.xE4 < 6100 && 6100 <= frame) {
+                if (gp->gv.venom2.previous_frame < 6100 && 6100 <= frame) {
                     Ground_801C5440(gp, 0, 0x6B6C3);
                     gp->gv.venom2.xE0_state.x0.b0 = false;
                     gp->gv.venom2.xE0_state.x0.b1 = false;
                     gp->gv.venom2.xE0_state.x0.b2 = false;
                     mpLib_80057BC0(2);
                 }
-                if (gp->gv.venom.x20.xE4 < 7210 && 7210 <= frame) {
+                if (gp->gv.venom2.previous_frame < 7210 && 7210 <= frame) {
                     gp->gv.venom2.xE0_state.x0.b3 = true;
                 }
-                if (gp->gv.venom.x20.xE4 < 6810 && 6810 <= frame) {
+                if (gp->gv.venom2.previous_frame < 6810 && 6810 <= frame) {
                     gp->gv.venom2.xE0_state.x0.b4 = true;
                 }
-                if (gp->gv.venom.x20.xE4 < 7410 && 7410 <= frame) {
+                if (gp->gv.venom2.previous_frame < 7410 && 7410 <= frame) {
                     gp->gv.venom2.xE0_state.x0.b5 = true;
                 }
-                if (gp->gv.venom.x20.xE4 < 9200 && 9200 <= frame) {
+                if (gp->gv.venom2.previous_frame < 9200 && 9200 <= frame) {
                     gp->gv.venom2.xE0_state.x0.b3 = false;
                     gp->gv.venom2.xE0_state.x0.b4 = false;
                     gp->gv.venom2.xE0_state.x0.b5 = false;
                 }
-                gp->gv.venom.x20.xE4 = frame;
+                gp->gv.venom2.previous_frame = frame;
             }
         }
 
