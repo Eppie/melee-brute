@@ -2,8 +2,20 @@
 
 #include <sysdolphin/baselib/spline.h>
 
-/// @todo 98.16%: case 1 emits the fp ops as {fmuls t2; lwz; fnmsubs bez1};
-///       target is {fnmsubs bez1; lwz; fmuls t2}.
+// GALE01 8000EB38, 8000EBF0 and 8000ECE4 seed each tangent component
+// with control point 1, then fuse points 0, 2 and 3 in that order.
+// This also determines the rotation of Kongo Jungle's Klaptrap.
+static inline void spline_tangent(Vec3* p, const Vec3* cp, f32 w0, f32 w1,
+                                  f32 w2, f32 w3)
+{
+    p->x = __fmadds(cp[3].x, w3, __fmadds(cp[2].x, w2,
+                        __fmadds(cp[0].x, w0, cp[1].x * w1)));
+    p->y = __fmadds(cp[3].y, w3, __fmadds(cp[2].y, w2,
+                        __fmadds(cp[0].y, w0, cp[1].y * w1)));
+    p->z = __fmadds(cp[3].z, w3, __fmadds(cp[2].z, w2,
+                        __fmadds(cp[0].z, w0, cp[1].z * w1)));
+}
+
 void lbShadow_8000E9F0(Vec3* p, HSD_Spline* spline, f32 u)
 {
     Vec3* cp;
@@ -41,12 +53,7 @@ void lbShadow_8000E9F0(Vec3* p, HSD_Spline* spline, f32 u)
         bez0 = -3.0F * u_1 * u_1;
         bez1 = 3.0F * (bez1 + t2);
         bez2 = 3.0F * ((2.0F * t) - t2);
-        p->x = (cp[3].x * t2) +
-               ((cp[2].x * bez2) + ((cp[0].x * bez0) + (cp[1].x * bez1)));
-        p->y = (cp[3].y * t2) +
-               ((cp[2].y * bez2) + ((cp[0].y * bez0) + (cp[1].y * bez1)));
-        p->z = (cp[3].z * t2) +
-               ((cp[2].z * bez2) + ((cp[0].z * bez0) + (cp[1].z * bez1)));
+        spline_tangent(p, cp, bez0, bez1, bez2, t2);
         return;
     }
     case 2: {
@@ -59,15 +66,10 @@ void lbShadow_8000E9F0(Vec3* p, HSD_Spline* spline, f32 u)
             f32 b0_tmp = u_1 * (-half * u_1);
             b0 = b0_tmp;
         }
-        b1 = half * ((3.0F * u2) - (4.0F * t));
-        b2 = half * (1.0F + ((-3.0F * u2) + (2.0F * t)));
+        b1 = half * __fmadds(3.0F, u2, -4.0F * t);
+        b2 = half * (1.0F + __fmadds(-3.0F, u2, 2.0F * t));
         b3 = half * u2;
-        p->x = (cp[3].x * b3) +
-               ((cp[2].x * b2) + ((cp[0].x * b0) + (cp[1].x * b1)));
-        p->y = (cp[3].y * b3) +
-               ((cp[2].y * b2) + ((cp[0].y * b0) + (cp[1].y * b1)));
-        p->z = (cp[3].z * b3) +
-               ((cp[2].z * b2) + ((cp[0].z * b0) + (cp[1].z * b1)));
+        spline_tangent(p, cp, b0, b1, b2, b3);
         return;
     }
     case 3: {
@@ -83,15 +85,7 @@ void lbShadow_8000E9F0(Vec3* p, HSD_Spline* spline, f32 u)
         car2 = tension + __fmadds(3.0F * (tension - 2.0F), u2,
                                   2.0F * (3.0F - 2.0F * tension) * t);
         car3 = tension * __fmadds(3.0F, u2, -2.0F * t);
-        p->x = __fmadds(cp[3].x, car3,
-                        __fmadds(cp[2].x, car2,
-                                 __fmadds(cp[0].x, car0, cp[1].x * car1)));
-        p->y = __fmadds(cp[3].y, car3,
-                        __fmadds(cp[2].y, car2,
-                                 __fmadds(cp[0].y, car0, cp[1].y * car1)));
-        p->z = __fmadds(cp[3].z, car3,
-                        __fmadds(cp[2].z, car2,
-                                 __fmadds(cp[0].z, car0, cp[1].z * car1)));
+        spline_tangent(p, cp, car0, car1, car2, car3);
         break;
     }
     }
