@@ -1161,6 +1161,7 @@ static int match_construct(MslCoreMatch* match,
     uint32_t ics_count = 0;
     uint32_t peach_count = 0;
     u32 runtime_item_count;
+    u32 stage_item_count = 0;
 #endif
 
     match->random.value = 1;
@@ -1684,21 +1685,38 @@ static int match_construct(MslCoreMatch* match,
     // consumer in the same match would have aborted.
     // refs/melee/src/sysdolphin/baselib/robj.c
     HSD_ObjAllocEnsureFree(HSD_RObjGetAllocData(), 16 + 8 * link_count);
+    // Stage articles created after initialization compete with fighter
+    // projectiles for both item slots and scheduled callbacks.
+    switch (spec->internal_id) {
+    case STORY:    // One wave of five Shy Guys (grStory_801E3418).
+        stage_item_count = 5;
+        break;
+    case YORSTER:  // grYorster_802022A4 attaches a hazard to each block.
+        stage_item_count = 9;
+        break;
+    case GREENS:   // One collidable item per cell of the block grid.
+        stage_item_count = 5 * 6;
+        break;
+    default:
+        break;
+    }
     // Each grapple beam link is its own GObj, so the same per-fighter bound
     // applies: four-Samus air grapple-catches measured 170 live GObjs
     // (21 / 60 / 106 / 170 for zero, one, two, and four Samus) against the
     // former 142-slot capacity.
     HSD_ObjAllocEnsureFree(&gobj_alloc_data,
-                           128 + 64 * samus_count + 32 * link_count +
-                               32 * sheik_count + 64 * ics_count +
-                               32 * kirby_count);
+                           128 + stage_item_count + 64 * samus_count +
+                               32 * link_count + 32 * sheik_count +
+                               64 * ics_count + 32 * kirby_count);
     // Every live item GObj schedules a proc, and Ness's steered PK Thunder
     // plus PK Fire pillars keep the most item GObjs alive at once: an
     // hour-long four-Ness chaos soak peaked at 365 live procs against the
     // former flat 256, aborting in HSD_GObj_SetupProc. Two Ness beside two
     // Pikachu measured 267, so one Ness already leaves the flat figure thin.
     // tests/melee_core/pool_chaos_soak.c
-    HSD_ObjAllocEnsureFree(&gobjproc_alloc_data, 256 + 64 * ness_count);
+    // Item_8026862C registers ten processes per item.
+    HSD_ObjAllocEnsureFree(&gobjproc_alloc_data,
+                           256 + 64 * ness_count + 10 * stage_item_count);
     // The reached Peach article graph consumes twelve temporary matrix-pool
     // slots. The resulting fifteen-item bound rounds to the established
     // 256-slot small-object reserve.
@@ -1718,11 +1736,9 @@ static int match_construct(MslCoreMatch* match,
                            match->fighter_pose.joint_count + 128 +
                                96 * kirby_count);
     // Retain dev's full source item reserve and the incoming per-tether link
-    // reserves. Shy Guys are a separate stage-owned producer; grStory_801E3418
-    // admits one wave of at most five while no prior wave remains alive.
+    // reserves alongside the stage-owned producers above.
     runtime_item_count = msl_item_reserve_runtime_pools(
-        peach_count != 0,
-        match->config.stage_id == MSL_STAGE_YOSHIS_STORY ? 5u : 0u,
+        peach_count != 0, stage_item_count,
         151 + 64 * samus_count + 24 * link_count + 32 * sheik_count +
             48 * ics_count);
     // The compact construction graph no longer leaves renderer JObjs on the
