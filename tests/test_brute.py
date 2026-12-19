@@ -23,6 +23,87 @@ def _random_inputs(rng, n):
     return [(options[i], options[j]) for i, j in rng.integers(len(options), size=(n, 2))]
 
 
+@pytest.mark.parametrize("friendly_fire", [False, True])
+def test_three_vs_one_controller_order_friendly_fire_and_rollback(friendly_fire):
+    from melee_brute import A, Forced, Match, fox, pad
+
+    m = Match("FOX", "MARTH", p3="MARTH", p4="MARTH", teams=(0, 1, 1, 1),
+              friendly_fire=friendly_fire, seed=1197)
+    try:
+        m.start()
+        m.step(frames=9 - m.frame)
+        origin = m.save()
+        with m.branch():
+            m.step(p4=pad(x=-80), frames=5)
+            m.step(p4=pad(A, x=-80))
+            m.step(frames=12)
+            assert [p["percent"] for p in m.players()] == [0, 11 if friendly_fire else 0, 0, 0]
+        assert m.save() == origin
+        # P2 can still hit the opposing Fox in either mode.
+        m.step(p2=pad(x=-80), frames=5)
+        m.step(p2=pad(A, x=-80))
+        m.step(frames=12)
+        assert [p["percent"] for p in m.players()] == [11, 0, 0, 0]
+        m.load(origin)
+        assert m.frame == 9
+        with pytest.raises(ValueError, match="two-player"):
+            Forced(m, fox.RULES)
+    finally:
+        m.close()
+
+
+def test_interleaved_teams_use_controller_order():
+    from melee_brute import Match, X, pad
+
+    m = Match("MARTH", "FOX", p3="MARTH", teams=(1, 0, 1), percents=(10, 20, 30))
+    try:
+        m.start()
+        assert [p["source_player"] for p in m.players()] == [0, 1, 2]
+        assert [p["percent"] for p in m.players()] == [10, 20, 30]
+        m.step(p3=pad(X))
+        assert [p["action_id"] for p in m.players()] == [14, 14, 24]
+        with pytest.raises(ValueError, match="inactive port"):
+            m.step(p4=pad(X))
+    finally:
+        m.close()
+
+
+def test_savestate_restores_all_ports_and_team_rules():
+    from melee_brute import A, Forced, Match, fox, pad
+
+    m = Match()
+    four = Match("FOX", "MARTH", p3="MARTH", p4="MARTH",
+                 teams=(0, 1, 1, 1), friendly_fire=True, seed=1197)
+    try:
+        singles = m.save()
+        four.step(frames=132)
+        m.load(four.save())
+        assert m.num_players == 4
+        assert [p["team_id"] for p in m.players()] == [0, 1, 1, 1]
+        with pytest.raises(ValueError, match="two-player"):
+            Forced(m, fox.RULES)
+        m.step(p4=pad(x=-80), frames=5)
+        m.step(p4=pad(A, x=-80))
+        m.step(frames=12)
+        assert m.players()[1]["percent"] == 11
+        m.load(singles)
+        assert len(m.players()) == m.num_players == 2
+        with pytest.raises(ValueError, match="inactive port"):
+            m.step(p3=pad(A))
+    finally:
+        four.close()
+        m.close()
+
+
+def test_invalid_multiplayer_config():
+    from melee_brute import Match
+
+    for kwargs in (dict(p4="FOX"), dict(p3="FOX", teams=(1, 0)), dict(teams=(0, 3)),
+                   dict(friendly_fire=True), dict(p3="FOX", percents=(0, 0))):
+        with pytest.raises(ValueError):
+            Match(**kwargs)
+
+
 def test_a_rollback_and_replay_gives_the_same_savestate(match):
     rng = np.random.default_rng(1)
     for _ in range(30):

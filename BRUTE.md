@@ -37,9 +37,41 @@ score, line = best(m, choices, 4, lambda m: float(m.players()[0]["pos_x"]))
 ```
 
 - An input is `pad(buttons, x, y, cx, cy, l, r)`: button bits OR-ed together (`A B X Y Z R L`), sticks from -80 to 80, triggers from 0 to 255.
-- `m.players()` returns the two fighters' records: `pos_x`, `pos_y`, `percent`, `stocks`, `action_id`, `action_frame`, `hitlag`, `shield_hp` and the rest of [API.md](API.md).
+- `m.players()` returns fighter records in controller order, including `pos_x`, `pos_y`, `percent`, `stocks`, `action_id`, `action_frame`, `hitlag`, `shield_hp` and the rest of [API.md](API.md).
 - `m.save()` and `m.load(bytes)` are full savestates (about 1 MB, 2.5 ms): use them to keep a position, not inside a search.
 - `m.hash()` is 128 bits that are equal for equal states.
+
+## Three or four players
+
+Use the keyword arguments `p3` and `p4` for the extra fighters and their
+inputs. A tuple of team IDs enables team play. Here P1 faces the other three
+players on Final Destination.
+
+```python
+from melee_brute import A, Match, pad
+
+m = Match("FOX", "MARTH", p3="MARTH", p4="MARTH",
+          teams=(0, 1, 1, 1), friendly_fire=False, seed=1197)
+try:
+    m.step(frames=132)                 # through frame 9
+    with m.branch():
+        m.step(p4=pad(x=-80), frames=5)
+        m.step(p4=pad(A, x=-80))
+        m.step(frames=12)
+        print(m.players()[1]["percent"])  # P2 takes 0%, or 11% with friendly_fire=True
+finally:
+    m.close()
+```
+
+Use one ID from 0 through 2 per player. For example, `teams=(0, 1, 0, 1)`
+pairs P1 with P3. Omit `teams` for free-for-all. Friendly fire defaults to
+off. `stocks` applies to each fighter and `percents` takes one value per port.
+Omitted pads are neutral. The third positional argument to `step` remains
+the frame count. The [native observations](API.md#native-gamestate-output)
+group teammates together. `Match.players()` puts them back in port order.
+
+Checkpoints, branches and custom `play` callbacks for `best` and `improve`
+work with all active ports. The `Forced` and `solve` searches model two players.
 
 ## The searches
 
@@ -133,7 +165,7 @@ On a Ryzen 9 5950X (16 cores) that was busy with other work (load 15 to 35), so 
 
 - `src/runtime/brute.c`, `brute.h` (new): take-back, the state hash, the table and the forced search. `src/api.c`, `api.h`: the `msl_brute_*` calls over them.
 - `src/runtime/batch.c`, `batch.h`: `msl_core_batch_match`. `src/runtime/observation.c`, `observation.h`: the few fields the search reads after a frame. `Makefile`: `brute.o` joins the files built at `-O3`.
-- `msl_batch_checkpoint`, `msl_batch_rollback`, `msl_batch_diff_pages` and `EnvBatch.checkpoint`, `rollback`, `changed_pages` from the first version are still there and unchanged; `melee_brute` no longer uses them. The branch `upstream-checkpoint` holds them alone on top of upstream's `main`.
+- The in-place checkpoint API copies only the live extent of a sealed arena. The `melee_brute` search uses write protection. A C caller can keep a worker's page tracking active across changes of search root with [`msl_brute_fork`](API.md#checkpoint-and-rollback).
 - `setup.py` and `pyproject.toml`: the package list and the project name.
 - Everything else of ours is in `melee_brute/`, `tests/test_brute.py` and this page.
 

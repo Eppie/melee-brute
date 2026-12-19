@@ -246,6 +246,8 @@ class Forced:
 
     def __init__(self, match: Match, rules: Rules, table_mb: int = 256, table: mmap.mmap | None = None,
                  exact: bool = True, busy: mmap.mmap | None = None):
+        if match.num_players != 2:
+            raise ValueError("Forced solves two-player positions only")
         self.m, self.rules = match, rules
         self.table = table if table is not None else mmap.mmap(-1, table_mb << 20)
         self._memory = (ctypes.c_char * len(self.table)).from_buffer(self.table)
