@@ -139,6 +139,7 @@ struct CollJoint {
     /* 0x30 */ Ground* x30;
 #ifdef MSL_CORE_NATIVE
     mp_UnkStruct0* msl_islands;
+    CollJoint* msl_next_near;
 #endif
 }; /* size = 0x34 */
 STATIC_ASSERT(sizeof(struct CollJoint) == 0x34);

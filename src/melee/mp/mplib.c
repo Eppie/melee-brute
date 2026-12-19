@@ -1103,6 +1103,9 @@ void mpLibLoad(MapCollData* coll_data)
         joint = &groundCollJoint[i];
         joint->inner = &coll_data->joints[i];
         joint->flags = CollJoint_Enabled;
+#ifdef MSL_CORE_NATIVE
+        joint->msl_next_near = NULL;
+#endif
         joint->bounding_min.x = f31 * coll_data->joints[i].left_bound;
         joint->bounding_min.y = f31 * coll_data->joints[i].bottom_bound;
         joint->bounding_max.x = f31 * coll_data->joints[i].right_bound;
@@ -1913,6 +1916,29 @@ void mpLib_8004ED5C(int line_id, float* x0_out, float* y0_out, float* x1_out,
     *y1_out = y1_f3;
 }
 
+// Reuse the ordered subset admitted by mpBoundingCheck across a fighter's
+// floor, wall and ceiling sweeps. If the joint list changes mid-query,
+// resume the source walk with its TooFar flags.
+static inline CollJoint* msl_mp_first_near(void)
+{
+#ifdef MSL_CORE_NATIVE
+    if (MSL_MP_LIB.near_list_valid) {
+        return MSL_MP_LIB.near_list_start;
+    }
+#endif
+    return jointListStart;
+}
+
+static inline CollJoint* msl_mp_next_near(CollJoint* joint)
+{
+#ifdef MSL_CORE_NATIVE
+    if (MSL_MP_LIB.near_list_valid) {
+        return joint->msl_next_near;
+    }
+#endif
+    return joint->next;
+}
+
 bool mpCheckFloor(float ax, float ay, float bx, float by, float y_offset,
                   Vec3* vec_out, int* line_id_out, u32* flags_out,
                   Vec3* normal_out, int line_id_skip, int joint_id_skip,
@@ -1933,7 +1959,9 @@ bool mpCheckFloor(float ax, float ay, float bx, float by, float y_offset,
         mpBoundingCheck2(ax, ay, bx, by);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         CollLine* line_r26;
         int var_r25;
         int var_r24;
@@ -2087,7 +2115,9 @@ bool mpCheckFloorRemap(float ax, float ay, float bx, float by, float y_offset,
         return false;
     }
 #endif
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         CollLine* line;
         int count;
         int count2;
@@ -2262,7 +2292,9 @@ bool mpCheckCeiling(float ax, float ay, float bx, float by, Vec3* vec_out,
         mpBoundingCheck2(ax, ay, bx, by);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         CollLine* line_r26;
         int var_r25;
         int var_r24;
@@ -2399,7 +2431,9 @@ bool mpCheckCeilingRemap(float ax, float ay, float bx, float by, Vec3* vec_out,
         mpBoundingCheck2(ax, ay, bx, by);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         CollLine* r26;
         int r25;
         int r24;
@@ -2638,7 +2672,9 @@ bool mpCheckLeftWall(float ax, float ay, float bx, float by, Vec3* vec_out,
         mpBoundingCheck2(ax, ay, bx, by);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         if (joint->flags & CollJoint_TooFar) {
             continue;
         }
@@ -2777,7 +2813,9 @@ bool mpCheckLeftWallRemap(float ax, float ay, float bx, float by,
         mpBoundingCheck2(ax, ay, bx, by);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         if (joint->flags & CollJoint_TooFar) {
             continue;
         }
@@ -2952,7 +2990,9 @@ bool mpCheckRightWall(float ax, float ay, float bx, float by, Vec3* vec_out,
         mpBoundingCheck2(ax, ay, bx, by);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         if (joint->flags & CollJoint_TooFar) {
             continue;
         }
@@ -3086,7 +3126,9 @@ bool mpCheckRightWallRemap(float ax, float ay, float bx, float by,
         mpBoundingCheck2(ax, ay, bx, by);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         CollLine* line;
         int count;
         int dynamic_count;
@@ -3262,7 +3304,9 @@ bool mpLib_800511A4_RightWall(float ax, float ay, float bx, float by, float cx,
         mpBoundingCheck3(ax, ay, bx, by, cx, cy, dx, dy);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         CollLine* line;
         int count;
         int dynamic_count;
@@ -3411,7 +3455,9 @@ bool mpLib_800515A0_LeftWall(float a0x, float a0y, float a1x, float a1y,
         mpBoundingCheck3(a0x, a0y, a1x, a1y, b0x, b0y, b1x, b1y);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         CollLine* line;
         int count;
         int dynamic_count;
@@ -3555,7 +3601,9 @@ int mpLib_8005199C_Floor(Vec3* vec, int joint_id_skip, int joint_id_only)
         mpBoundingCheck2(x, y, x, y - 30000.0F);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         if (joint->flags & CollJoint_TooFar ||
             joint_id_skip == joint - groundCollJoint)
         {
@@ -3648,7 +3696,9 @@ int mpLib_80051BA8_Floor(Vec3* out_vec, int line_id_skip, int joint_id_skip,
         mpBoundingCheck(left, bottom, right, top);
     }
 
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         if (joint->flags & CollJoint_TooFar) {
             continue;
         }
@@ -5737,6 +5787,9 @@ void mpJointListAdd(int joint_id)
         return;
     }
 
+#ifdef MSL_CORE_NATIVE
+    MSL_MP_LIB.near_list_valid = false;
+#endif
 #if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
     MSL_MP_LIB.fixed_bounds = 0;
 #endif
@@ -5800,6 +5853,9 @@ void mpJointListUnlink(CollJoint* arg0)
 {
     CollJoint* cur;
 
+#ifdef MSL_CORE_NATIVE
+    MSL_MP_LIB.near_list_valid = false;
+#endif
 #if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
     MSL_MP_LIB.fixed_bounds = 0;
 #endif
@@ -6350,7 +6406,9 @@ bool mpLib_LineBroadphase(float left, float bottom, float right, float top,
         }
     }
 #endif
-    for (joint = jointListStart; joint != NULL; joint = joint->next) {
+    for (joint = msl_mp_first_near(); joint != NULL;
+         joint = msl_mp_next_near(joint))
+    {
         MapJoint* map_joint;
         int joint_id = joint - joints;
         int start;
@@ -6392,6 +6450,9 @@ void mpBoundingCheck(float left, float bottom, float right, float top)
 {
     CollJoint* curr = jointListStart;
 
+#ifdef MSL_CORE_NATIVE
+    CollJoint** next = &MSL_MP_LIB.near_list_start;
+#endif
     while (curr != NULL) {
         if (curr->flags & CollJoint_Enabled &&
             !(curr->flags & CollJoint_Hidden))
@@ -6411,9 +6472,18 @@ void mpBoundingCheck(float left, float bottom, float right, float top)
             curr->flags |= CollJoint_TooFar;
         }
 
+#ifdef MSL_CORE_NATIVE
+        if (!(curr->flags & CollJoint_TooFar)) {
+            *next = curr;
+            next = &curr->msl_next_near;
+        }
+#endif
         curr = curr->next;
     }
-
+#ifdef MSL_CORE_NATIVE
+    *next = NULL;
+    MSL_MP_LIB.near_list_valid = true;
+#endif
     didCheckBounding = true;
 }
 
@@ -6495,6 +6565,10 @@ void mpUncheckBounding(void)
         curr = curr->next;
     }
 
+#ifdef MSL_CORE_NATIVE
+    MSL_MP_LIB.near_list_start = NULL;
+    MSL_MP_LIB.near_list_valid = false;
+#endif
     didCheckBounding = false;
 }
 

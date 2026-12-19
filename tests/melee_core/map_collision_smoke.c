@@ -45,6 +45,10 @@ static bool msl_test_island_updates(void)
     mp_UnkStruct0 copy[8], *floors = copy, *ceilings = copy + 4;
     mp_UnkStruct0 *hidden_floors = NULL, *hidden_ceilings = NULL;
     for (int i = 0; i < 4; ++i) {
+        vertices[2 * i].x = -1;
+        vertices[2 * i + 1].x = 1;
+        joints[i].floor_start = i;
+        joints[i].floor_count = 1;
         joints[i].vtx_start = 2 * i;
         joints[i].vtx_count = 2;
         lines[i] = (MapLine) { 2 * i, 2 * i + 1, -1, -1, -1, -1,
@@ -80,7 +84,28 @@ static bool msl_test_island_updates(void)
             return false;
         }
     }
-    return root->x10 != NULL;
+    if (root->x10 == NULL) return false;
+
+    // Four overlapping floors tie. The first is skipped by the bounds.
+    // Unlinking the winner during the check must expose the next one.
+    for (int i = 0; i < 4; ++i) {
+        mpGetGroundCollVtx()[2 * i].pos.x = -1;
+        mpGetGroundCollVtx()[2 * i + 1].pos.x = 1;
+    }
+    mpGetGroundCollJoint()[0].bounding_min.x = 20;
+    mpBoundingCheck(-1, -1, 1, 1);
+    for (int i = 1; i < 4; ++i) {
+        int id = -1;
+        if (!mpCheckFloor(0, 1, 0, -1, 0, NULL, &id, NULL, NULL, -1, -1,
+                          -1, NULL, NULL) || id != i)
+        {
+            fprintf(stderr, "expected floor %d, got %d\n", i, id);
+            return false;
+        }
+        mpJointListUnlink(&mpGetGroundCollJoint()[i]);
+    }
+    mpUncheckBounding();
+    return true;
 }
 
 static bool msl_test_all_floors(Fighter_GObj* fighter, int id)
@@ -266,7 +291,7 @@ int main(int argc, char** argv)
         mpUncheckBounding();
     }
     if (!msl_test_island_updates()) {
-        fprintf(stderr, "moving island order or endpoints differ\n");
+        fprintf(stderr, "moving collision order or endpoints differ\n");
         return 1;
     }
 #endif

@@ -121,12 +121,14 @@ typedef struct MslMpLibState {
     /* mpLibLoad/mpPruneEmptyLines mutate the loaded MapLine adjacency. */
     MapCollData data_copy;
     bool did_check_bounding;
+    bool near_list_valid;
     MapCollData* data;
     CollVtx* vertices;
     CollLine* lines;
     CollJoint* joints;
     CollJoint* joint_list_start;
     CollJoint* joint_list_end;
+    CollJoint* near_list_start;
     s32 debug_count;
     s32 debug_printed;
     s32 debug_values[5];
