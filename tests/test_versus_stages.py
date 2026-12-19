@@ -165,11 +165,12 @@ def test_jungle_japes_shared_particle_rng_affects_klaptrap():
 
 
 def test_peachs_castle_switch_appears_after_the_last_blink():
-    before = _fox_marth_frame(msl.Stage.PEACHS_CASTLE, 792)["items"]
+    # NTSC 1.02 with all four flag joints consuming their wind draws.
+    before = _fox_marth_frame(msl.Stage.PEACHS_CASTLE, 269)["items"]
     assert not ((before["exists"] != 0) & (before["type"] == 160)).any()
-    after = _fox_marth_frame(msl.Stage.PEACHS_CASTLE, 793)["items"]
+    after = _fox_marth_frame(msl.Stage.PEACHS_CASTLE, 270)["items"]
     switch = after[(after["exists"] != 0) & (after["type"] == 160)]
-    assert len(switch) == 1 and switch[0]["pos_x"] == 72
+    assert len(switch) == 1 and switch[0]["pos_x"] == -72
 
 
 def test_mute_city_car_follows_the_track_and_its_normal():
@@ -179,3 +180,28 @@ def test_mute_city_car_follows_the_track_and_its_normal():
         car = items[(items["exists"] != 0) & (items["spawn_id"] == 4)]
         assert len(car) == 1 and car[0]["type"] == 160
         assert (car[0]["pos_x"], car[0]["pos_y"]) == (np.float32(x), np.float32(y))
+
+
+def test_flat_zone_tools_keep_their_individual_fall_speeds():
+    # With neutral pads NTSC 1.02 drops the five tool variants in this order.
+    # Their first observed heights include the first step of their motion.
+    expected = {2313: (2, 78.68), 2373: (4, 78.48), 2433: (1, 78.78),
+                2553: (3, 78.58), 3033: (0, 78.88)}
+    config = msl.MatchConfig(
+        stage=msl.Stage.FLAT_ZONE, seed=671513, playback_spawn=True,
+        ucf_cardinals_1_0_enabled=False,
+        players=(msl.PlayerConfig(msl.Character.FOX), msl.PlayerConfig(msl.Character.MARTH)),
+    )
+    with msl.EnvBatch(1, length=2, action_format="raw", data_dir=DATA,
+                      ucf_cardinals_1_0_enabled=False) as game:
+        game.configure_matches([config])
+        game.reset_all()
+        for frame in range(-122, max(expected) + 1):
+            game.current_action_frame["players"][:] = 0
+            resets, _ = game.step_and_reset()
+            assert not resets.any()
+            if frame in expected:
+                state, height = expected[frame]
+                items = game.current_frame[0]["items"]
+                tools = items[(items["exists"] != 0) & (items["type"] == 230)]
+                assert ((tools["state"] == state) & (tools["pos_y"] == np.float32(height))).any()
