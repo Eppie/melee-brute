@@ -105,3 +105,8 @@ def test_great_bay_tingle_platform_follows_the_balloon():
     _, marth = _fox_marth_trace(msl.Stage.GREAT_BAY, 810)
     assert (marth["action_id"], marth["jumps_left"]) == (67, 1)
     assert marth["pos_y"] == np.float32(11.806135177612305)
+
+
+def test_great_bay_floating_platform_rounds_once():
+    fox, _ = _fox_marth_trace(msl.Stage.GREAT_BAY, 99)
+    assert fox["pos_y"] == np.float32(2.6367592811584473)

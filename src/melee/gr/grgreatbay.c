@@ -3,6 +3,7 @@
 #include "placeholder.h"
 
 #include <platform.h>
+#include <MetroTRK/intrinsics.h>
 
 #include "baselib/psstructs.h"
 
@@ -771,7 +772,7 @@ void grGreatBay_801F5E28(HSD_GObj* gobj)
         } else {
             factor = grGb_804D69E0->floatfloor_slant_reb_rate;
         }
-        gp->gv.greatbay3.xD8 += delta * factor;
+        gp->gv.greatbay3.xD8 = __fmadds(delta, factor, gp->gv.greatbay3.xD8);
 
         delta = gp->gv.greatbay3.xD0 - gp->gv.greatbay3.xDC;
         if (-gp->gv.greatbay3.xDC * delta < 0.0f) {
@@ -779,7 +780,7 @@ void grGreatBay_801F5E28(HSD_GObj* gobj)
         } else {
             factor = grGb_804D69E0->floatfloor_slide_reb_rate;
         }
-        gp->gv.greatbay3.xDC += delta * factor;
+        gp->gv.greatbay3.xDC = __fmadds(delta, factor, gp->gv.greatbay3.xDC);
 
         delta = gp->gv.greatbay3.xD4 - gp->gv.greatbay3.xE0;
         if (delta < 0.0f) {
@@ -787,7 +788,7 @@ void grGreatBay_801F5E28(HSD_GObj* gobj)
         } else {
             factor = grGb_804D69E0->floatfloor_down_up_rate;
         }
-        gp->gv.greatbay3.xE0 += delta * factor;
+        gp->gv.greatbay3.xE0 = __fmadds(delta, factor, gp->gv.greatbay3.xE0);
 
         HSD_JObjSetRotationZ(jobj, gp->gv.greatbay3.xD8);
         HSD_JObjSetTranslateX(jobj, gp->gv.greatbay3.translation.x +
@@ -824,13 +825,14 @@ void grGreatBay_801F60C4(Ground* gp, s32 arg1, CollData* arg2, s32 arg3,
             if (t > 1.0f) {
                 t = 1.0f;
             }
+            const grGb_StageAttr* params = grGb_804D69E0;
             rot_amount = t * (0.017453292f *
-                              (arg3 * grGb_804D69E0->floatfloor_slant_mul +
-                               grGb_804D69E0->floatfloor_slant_add));
-            disp_amount = t * (arg3 * grGb_804D69E0->floatfloor_slide_mul +
-                               grGb_804D69E0->floatfloor_slide_add);
-            y_amount = arg3 * grGb_804D69E0->floatfloor_down_mul +
-                       grGb_804D69E0->floatfloor_down_add;
+                              __fmadds(arg3, params->floatfloor_slant_mul,
+                                       params->floatfloor_slant_add));
+            disp_amount = t * __fmadds(arg3, params->floatfloor_slide_mul,
+                                       params->floatfloor_slide_add);
+            y_amount = __fmadds(arg3, params->floatfloor_down_mul,
+                                params->floatfloor_down_add);
             if (dx < 0.0f) {
                 gp->gv.greatbay3.translation.z += rot_amount;
                 {
