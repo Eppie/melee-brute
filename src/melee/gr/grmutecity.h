@@ -112,8 +112,9 @@
 typedef struct grMc_YakumonoParam {
     union ColorOverlay_x8_t* x0;
     union ColorOverlay_x8_t* x4;
-    DynamicsDesc* x8;
-    DynamicsDesc* xC;
+    // Contact lines 49..53 reference compact hit records, not bone dynamics.
+    lbColl_80008D30_arg1* x8;
+    lbColl_80008D30_arg1* xC;
     u8 pad10[0x1C];
     f32 x2C;
     f32 x30;

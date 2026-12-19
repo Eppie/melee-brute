@@ -30,3 +30,36 @@ def test_venom_background_joints_survive_animation_and_restore():
             first, second = game.current_frame
             assert first.tobytes() == second.tobytes()
         assert np.isfinite(first["slots"]["pos_y"][:2]).all()
+
+
+def _fox_marth_trace(stage, frames):
+    """Replay two independently generated input streams from the countdown."""
+    config = msl.MatchConfig(
+        stage=stage, seed=671513, playback_spawn=True, ucf_cardinals_1_0_enabled=False,
+        players=(msl.PlayerConfig(msl.Character.FOX), msl.PlayerConfig(msl.Character.MARTH)),
+    )
+    with msl.EnvBatch(1, length=2, action_format="raw", data_dir=DATA,
+                      ucf_cardinals_1_0_enabled=False) as game:
+        game.configure_matches([config])
+        game.reset_all()
+        rng = np.random.default_rng(198)
+        pads = np.zeros((2400, 2), dtype=game.current_action_frame["players"].dtype)
+        for port in pads.T:
+            for tick in range(123, len(port), 9):
+                port["main_x"][tick:tick+9] = rng.choice([-55, 0, 55, -80, 80])
+                port["main_y"][tick:tick+9] = rng.choice([-65, 0, 0, 0, 65, 80])
+                port["buttons"][tick] = rng.choice([0, 0, 0, 256, 1024, 512, 32])
+                port["c_y"][tick+2:tick+4] = rng.choice([-80, 0, 0, 0, 80])
+        for row in pads[:frames + 123]:
+            game.current_action_frame["players"][0, :2] = row
+            resets, _ = game.step_and_reset()
+            assert not resets.any()
+        assert game.current_frame[0]["frame_id"] == frames
+        return game.current_frame[0]["slots"][:2].copy()
+
+
+def test_mute_city_track_hit_uses_the_contact_damage():
+    # Fox hits the road on frame 82. NTSC 1.02 reports eight percent and
+    # seven frames of hitlag.
+    fox, _ = _fox_marth_trace(msl.Stage.MUTE_CITY, 82)
+    assert (fox["action_id"], fox["percent"], fox["hitlag"]) == (90, 8, 7)

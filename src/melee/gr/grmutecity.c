@@ -1817,13 +1817,13 @@ DynamicsDesc* grMuteCity_801F2BBC(enum_t arg0)
 {
     if (grMc_804D69D4 == 1) {
         if (arg0 == 0x31) {
-            return yakumono_param->x8;
+            return (DynamicsDesc*) yakumono_param->x8;
         }
         if (arg0 == 0x35) {
-            return yakumono_param->x8;
+            return (DynamicsDesc*) yakumono_param->x8;
         }
         if ((u32) (arg0 - 0x32) <= 2) {
-            return yakumono_param->xC;
+            return (DynamicsDesc*) yakumono_param->xC;
         }
     }
     return NULL;

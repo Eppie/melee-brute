@@ -3248,10 +3248,12 @@ void Ground_801C5694(Ground* gp, s32 i, f32 val)
     }
 }
 
-DynamicsDesc* Ground_801C5700(int i)
+lbColl_80008D30_arg1* Ground_801C5700(int i)
 {
     if (stage_info.x178 != NULL) {
-        return stage_info.x178(i);
+        // The decomp declares the stage callback as returning DynamicsDesc*.
+        // The fighter consumes a nine-word stage hit description instead.
+        return (lbColl_80008D30_arg1*) stage_info.x178(i);
     }
     return NULL;
 }
