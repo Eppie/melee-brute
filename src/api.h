@@ -40,9 +40,15 @@ typedef struct MslReplayPreFrame {
 } MslReplayPreFrame;
 
 /* Extra SendGamePostFrame data, in physical port order like the pre-frame
- * hook. state_age, hitlag and hitstun retain the original float values. */
+ * hook. misc_as is the raw word at Fighter+0x2340. Interpret it as a float
+ * hitstun counter only when state_flags[3] & 2. Dynamic object addresses
+ * require a native playback and are zero in simulator recordings. */
 typedef struct MslReplayPostFighter {
-  float state_age, hitlag, hitstun;
+  float state_age, hitlag;
+  union {
+    uint32_t misc_as;
+    float hitstun;
+  };
   uint32_t animation_index;
   uint16_t ground_id, instance_hit_by, instance_id;
   uint8_t last_attack_landed, combo_count, last_hit_by, l_cancel;

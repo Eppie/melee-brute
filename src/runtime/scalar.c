@@ -2347,7 +2347,8 @@ static void pack_fighter_state_flags(const Fighter* fp, uint8_t flags[5])
 // Slippi Recording/SendGamePostFrame.asm. Share the source fields with
 // validation, retaining fractional counters for the recording. The action
 // union at 0x2340 is only a hitstun timer when the hitstun flag is set.
-// Other actions can store native pointers there.
+// SendGamePostFrame.asm copies the four bytes with lwz/stw even for
+// integers and packed fields. Avoid a float conversion on the replay path.
 static MslReplayPostFighter msl_replay_post_fighter(const Fighter* fp,
                                                      uint8_t visibility)
 {
@@ -2355,7 +2356,7 @@ static MslReplayPostFighter msl_replay_post_fighter(const Fighter* fp,
     post.present = !fp->x221F_b3;
     post.state_age = fp->cur_anim_frame;
     post.hitlag = fp->dmg.x195c_hitlag_frames;
-    post.hitstun = fp->x221C_b6 ? fp->mv.co.damage.x0 : 0.0F;
+    post.misc_as = fp->mv.msl_action_word;
     post.animation_index = (uint32_t) fp->anim_id;
     post.ground_id = (uint16_t) fp->coll_data.floor.index;
     post.instance_hit_by = fp->dmg.x18ec_instancehitby;
@@ -2460,7 +2461,7 @@ static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
         put_player_u16(out, offsetof(MslCoreCompare, hitlag), i,
                        float_frames_u16(post.hitlag));
         put_player_u16(out, offsetof(MslCoreCompare, hitstun), i,
-                       float_frames_u16(post.hitstun));
+                       fp->x221C_b6 ? float_frames_u16(post.hitstun) : 0);
         // Slippi's ExtendPlayerBlock/GetLCancelStatus patches own this byte.
         // refs/slippi-ssbm-asm/Recording/{Recording.s,GetLCancelStatus/}
         out[offsetof(MslCoreCompare, l_cancel) + i] = post.l_cancel;
@@ -2540,7 +2541,7 @@ static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
         put_player_u16(out, offsetof(MslCoreCompare, follower_hitlag), i,
                        float_frames_u16(post.hitlag));
         put_player_u16(out, offsetof(MslCoreCompare, follower_hitstun), i,
-                       float_frames_u16(post.hitstun));
+                       fp->x221C_b6 ? float_frames_u16(post.hitstun) : 0);
         out[offsetof(MslCoreCompare, follower_l_cancel) + i] =
             post.l_cancel;
         out[offsetof(MslCoreCompare, follower_hurtbox_state) + i] =

@@ -1,3 +1,4 @@
+#include "api.h"
 #include "runtime/scalar.h"
 #include "runtime/observation.h"
 #include "runtime/viewer.h"
@@ -15,6 +16,45 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int msl_check_replay_action_word(MslCoreMatch* match)
+{
+    Fighter* fp = GET_FIGHTER(match->fighters[0]);
+    Fighter saved = *fp;
+    MslReplayPostFrame frame;
+    int failed = 0;
+
+    fp->x221C_b6 = false;
+    fp->mv.kb.speciallw.x0 = 150;
+    fp->mv.kb.speciallw.x2 = 18;
+    msl_core_match_replay_post_frame(match, &frame);
+    failed |= frame.leaders[0].misc_as != 0x00960012;
+
+    // Partial writes retain bits from the preceding motion state.
+    fp->mv.msl_action_word = 0x3F240625;
+    fp->mv.ca.specialhi.x0 = 0;
+    fp->mv.ca.specialhi.x2_b1 = true;
+    msl_core_match_replay_post_frame(match, &frame);
+    failed |= frame.leaders[0].misc_as != 0x4625;
+    fp->mv.msl_action_word = 1;
+    fp->mv.mt.SpecialS.isConfusionReflect = true;
+    msl_core_match_replay_post_frame(match, &frame);
+    failed |= frame.leaders[0].misc_as != 0x80000001;
+
+    // A host object reference must never supply the Slippi word.
+    fp->mv.co.thrownkirby.x0_lane = 0;
+    fp->mv.co.thrownkirby.thrower_gobj = match->fighters[1];
+    msl_core_match_replay_post_frame(match, &frame);
+    failed |= frame.leaders[0].misc_as != 0;
+
+    fp->x221C_b6 = true;
+    fp->mv.co.damage.x0 = 7.5F;
+    msl_core_match_replay_post_frame(match, &frame);
+    failed |= frame.leaders[0].misc_as != 0x40F00000;
+    *fp = saved;
+    if (failed) fprintf(stderr, "Slippi action word differs from PPC layout\n");
+    return failed;
+}
 
 static int check_absent_observation(MslCoreMatch* match)
 {
@@ -248,6 +288,7 @@ int main(int argc, char** argv)
     }
     msl_core_bind_match(&match);
     msl_core_bind_match_rules(&match.rules);
+    if (msl_check_replay_action_word(&match) != 0) return 1;
     if (check_absent_observation(&match) != 0) return 1;
     Player_SetStocks(match.source_slots[1], 0);
     gm_80167320(match.source_slots[1], false);

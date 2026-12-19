@@ -19,7 +19,7 @@ replay_pre_frame = np.dtype([('leaders', replay_pre_fighter, (MAX_PLAYERS,)),
                              ('followers', replay_pre_fighter, (MAX_PLAYERS,))])
 
 replay_post_fighter = np.dtype([
-    ('state_age', '<f4'), ('hitlag', '<f4'), ('hitstun', '<f4'),
+    ('state_age', '<f4'), ('hitlag', '<f4'), ('misc_as', '<u4'),
     ('animation_index', '<u4'), ('ground_id', '<u2'),
     ('instance_hit_by', '<u2'), ('instance_id', '<u2'),
     ('last_attack_landed', 'u1'), ('combo_count', 'u1'), ('last_hit_by', 'u1'),
