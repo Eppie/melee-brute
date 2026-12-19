@@ -2024,6 +2024,29 @@ static uint8_t item_var_source_byte(const Item* item, size_t source_offset)
     // named 32-bit gameplay scalars.
     // refs/melee/src/melee/it/{itCommonItems.h,itCharItems.h}
     // refs/slippi-ssbm-asm/Recording/SendItemInfo.s
+    if (kind == Pokemon_Random) {
+        // it_2E6A.c uses this kind for stage hazards (itYaku_ItemVars).
+        // The first word is two s16s. The second carries either a joint
+        // pointer or the first coordinate of a fixed position. Host joint
+        // and callback addresses have no corresponding retail byte.
+        const itYaku_ItemVars* vars = &item->xDD4_itemVar.yaku;
+        if (source_offset == 3) {
+            return (uint8_t) vars->x2;
+        }
+        if (source_offset == 7 && vars->x2 == 2) {
+            memcpy(&word, &vars->x4_vec.x, sizeof(word));
+            return (uint8_t) word;
+        }
+        return 0;
+    }
+    if (kind == It_Kind_Tools || kind == It_Kind_Klap) {
+        // ittools.c owns only xDD4. itklap.c starts at xDF4, beyond
+        // all four sampled bytes. Do not export a previous item's storage.
+        if (kind == It_Kind_Tools && source_offset == 3) {
+            return (uint8_t) item->xDD4_itemVar.tools.x0;
+        }
+        return 0;
+    }
     if (kind == It_Kind_Yoshi_EggThrow ||
         kind == It_Kind_Yoshi_Star ||
         (kind == It_Kind_Yoshi_EggLay && source_offset != 3))

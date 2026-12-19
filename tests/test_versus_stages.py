@@ -171,6 +171,8 @@ def test_peachs_castle_switch_appears_after_the_last_blink():
     after = _fox_marth_frame(msl.Stage.PEACHS_CASTLE, 270)["items"]
     switch = after[(after["exists"] != 0) & (after["type"] == 160)]
     assert len(switch) == 1 and switch[0]["pos_x"] == -72
+    # Retail xDD6 holds the joint/position tag, separate from the part ID.
+    assert switch[0]["misc0"] == 1
 
 
 def test_mute_city_car_follows_the_track_and_its_normal():
@@ -204,4 +206,7 @@ def test_flat_zone_tools_keep_their_individual_fall_speeds():
                 state, height = expected[frame]
                 items = game.current_frame[0]["items"]
                 tools = items[(items["exists"] != 0) & (items["type"] == 230)]
-                assert ((tools["state"] == state) & (tools["pos_y"] == np.float32(height))).any()
+                tool = tools[tools["state"] == state]
+                assert len(tool) == 1 and tool[0]["pos_y"] == np.float32(height)
+                assert tool[0]["misc0"] == state
+                assert all(tool[0][name] == 0 for name in ("misc1", "misc2", "misc3"))
