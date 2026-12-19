@@ -33,7 +33,12 @@ typedef struct ftMewtwoSpecialHi {
 
 typedef struct ftMewtwoSpecialS {
     /// 0x2340 - ???
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    u32 : 31;
+    u32 isConfusionReflect : 1;
+#else
     u8 isConfusionReflect : 1;
+#endif
 } ftMewtwoSpecialS;
 
 typedef struct ftMewtwoSpecialN {

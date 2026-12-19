@@ -128,10 +128,18 @@ struct S_UNK_YOSHI1 {
 
 union ftYoshi_MotionVars {
     struct ftYoshi_SpecialNVars {
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+        u32 : 28;
+        u32 x0_b3 : 1;
+        u32 x0_b2 : 1;
+        u32 x0_b1 : 1;
+        u32 x0_b0 : 1;
+#else
         /* fp+2340:0 */ u8 x0_b0 : 1;
         /* fp+2340:1 */ u8 x0_b1 : 1;
         /* fp+2340:2 */ u8 x0_b2 : 1;
         /* fp+2340:3 */ u8 x0_b3 : 1;
+#endif
     } specialn;
     struct ftYoshi_SpecialSVars {
         /* fp+2340 */ int x0;

@@ -417,8 +417,13 @@ union ftKb_MotionVars {
         /* fp+2358 */ int x18;
     } specialn_kp;
     struct ftKb_SpecialLWVars {
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+        s16 x2;
+        s16 x0;
+#else
         /* fp+2340 */ s16 x0;
         /* fp+2342 */ s16 x2;
+#endif
         /* fp+2344 */ s16 x4;
         /* fp+2346 */ s16 x6;
         /* fp+2348 */ int x8;

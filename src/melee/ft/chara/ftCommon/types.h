@@ -147,7 +147,12 @@ union ftCommon_MotionVars {
         /* fp+235B */ u8 x1B;
     } damage;
     struct {
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+        u32 : 24;
+        u32 wall_hit_dir : 8;
+#else
         /* fp+2340 */ u8 wall_hit_dir;
+#endif
         /* fp+2344 */ float rot_speed;
         /* fp+2348 */ ftCollisionBox ice_coll;
     } damageice;

@@ -57,6 +57,20 @@ union ftCaptain_MotionVars {
         /* fp+2340 */ float grav;
     } specials;
     struct ftCaptainSpecialHiVars {
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+        // This overlaps a full word from the preceding action. Keep the
+        // low byte and any unwritten flags intact when x0 or x2 changes.
+        u8 x3;
+        u8 x2_b7 : 1;
+        u8 x2_b6 : 1;
+        u8 x2_b5 : 1;
+        u8 x2_b4 : 1;
+        u8 x2_b3 : 1;
+        u8 x2_b2 : 1;
+        u8 x2_b1 : 1;
+        u8 x2_b0 : 1;
+        u16 x0;
+#else
         /* fp+2340 */ u16 x0;
         /* fp+2342:0 */ u8 x2_b0 : 1;
         /* fp+2342:1 */ u8 x2_b1 : 1;
@@ -67,11 +81,17 @@ union ftCaptain_MotionVars {
         /* fp+2342:6 */ u8 x2_b6 : 1;
         /* fp+2342:7 */ u8 x2_b7 : 1;
         /* fp+2343 */ u8 x3;
+#endif
         /* fp+2344 */ Vec2 vel;
     } specialhi;
     struct ftCaptainSpecialLwVars {
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+        u16 x2;
+        u16 x0;
+#else
         /* fp+2340 */ u16 x0;
         /* fp+2342 */ u16 x2;
+#endif
         /* fp+2344 */ float friction;
         /* fp+2348 */ s32 x4;
     } speciallw;
