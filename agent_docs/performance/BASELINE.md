@@ -1,58 +1,72 @@
 # Performance baseline
 
-## Single-match simulation and controller search (2026-12-13)
+## Single-match simulation and controller search (2026-12-19)
 
-AMD Ryzen 9 7950X, Linux x86-64 under WSL2. Single-match timings use CPU 8,
-51 repetitions, two human ports, four stocks, the opening countdown and the
-full game through a terminal result. Only `msl_core_match_step` is timed.
-Inputs are prepared before timing. A recording reuses the input tape and
-configuration from a showmatch. These workloads have different fighter,
-stage and collision costs.
+AMD Ryzen 9 7950X, Linux x86-64 under WSL2, CPU 8. The timer covers
+`msl_core_match_step`, including the opening countdown. The two human
+ports use precomputed inputs and four stocks. The stage sweep uses the
+same 1,800-frame Falcon–Marth tape on all 29 Versus stages. Each stage
+rate is the median of ten runs in two alternating blocks. The final
+two rows use 52 runs each, through the end of the game. Other tests
+ran on the same host during these single-match measurements.
+
+| Workload | Frames per run | GNU frames/s | Clang frames/s |
+| --- | ---: | ---: | ---: |
+| Median across 29 stages | 1,800 | 154,294 | 196,933 |
+| Big Blue | 1,800 | 52,909 | 62,801 |
+| Icicle Mountain | 1,800 | 124,804 | 105,889 |
+| Rainbow Cruise | 1,800 | 93,174 | 93,727 |
+| Flat Zone | 1,800 | 227,945 | 219,164 |
+| Battlefield, Kirby mirror, seed 12 | 6,931 | 367,180 | 477,545 |
+| Transforming Stadium, Falcon–Marth, recorded Water match | 4,483 | 339,887 | 425,772 |
+
+The fast build uses Clang 20, ThinLTO and a profile trained on 319
+independent streams across all 29 stages. GNU remains the reference
+for replay locks. Both builds passed 524 replays covering 4,844,177
+frames. Stage benchmarks matched on length, stocks, ending RNG and
+digest. Clang was faster on 27 stages. GNU led on Icicle Mountain and
+Flat Zone.
+
+Run from the simulator checkout after game data extraction. The
+recorded workload also requires the local match directory containing
+`inputs.npy` and `config.json`.
 
 ```sh
+make -j16 simulation-benchmark
 make -j16 simulation-fast python-fast
-for seed in 12 910287; do
-  .venv/bin/python -B -m tools.performance.simulation --fast --cpu 8 --runs 51 \
-    --players KIRBY KIRBY --stage BATTLEFIELD --seed "$seed"
+stages=$(.venv/bin/python -c 'import melee_sim as sim; print(*(s.name for s in sim.Stage))')
+for mode in "" "--fast"; do
+  .venv/bin/python -B -m tools.performance.simulation $mode --cpu 8 --runs 10 \
+    --players FALCON MARTH --stage $stages --seed 12 --frames 1800
+  .venv/bin/python -B -m tools.performance.simulation $mode --cpu 8 --runs 52 \
+    --players KIRBY KIRBY --stage BATTLEFIELD --seed 12
+  .venv/bin/python -B -m tools.performance.simulation $mode --cpu 8 --runs 52 \
+    --recording /path/to/stadium-water
 done
-.venv/bin/python -B -m tools.performance.simulation --fast --cpu 8 --runs 51 \
-  --recording ../tas/showmatch/runs/stadium-water
 ```
 
-| Controller stream | Frames per run | Median frames/s | Best frames/s |
-| --- | ---: | ---: | ---: |
-| Kirby mirror, Battlefield, random seed 12 | 6,931 | 510,814 | 514,923 |
-| Kirby mirror, Battlefield, random seed 910287 | 5,774 | 502,095 | 507,608 |
-| Falcon–Marth, changing Stadium, Water, seed 12 | 4,483 | 427,168 | 439,297 |
-
-The opt-in fast targets use Clang 20, ThinLTO, host instructions and a
-profile trained on 66 independent input streams. `make simulation-fast-profile`
-enables a separate instrumentation pass with `--fast --profile`. For the
-standard compiler, build `simulation-benchmark simulation-profile` and omit
-`--fast`. The GNU release and the separate Clang build each passed the
-524-replay suite over 4,844,177 frames. GNU remains the reference for locks.
-
-From `../tas/showmatch`, the following search exercises both ports, checkpoint
-imports, rollouts, observations, ranking, defense tests and final selection.
-The clock here excludes process startup, initial game-data load and export.
+For the controller search, run these commands from a configured
+[melee-tas checkout](https://github.com/Eppie/melee-tas) with
+`TAS_SIM` pointing to this simulator and `TAS_CODES` set for export.
+Search timing excludes startup, loading and export.
 
 ```sh
-TAS_FAST=1 taskset -c 8 ./run --stage stadium --seed 12 --threads 1 --budget fast --playback raw
-TAS_FAST=1 taskset -c 0-30:2 ./run --stage stadium --seed 12 --threads 16 --budget fast --playback raw
+make build
+make fast
+for mode in 0 1; do
+  TAS_FAST=$mode taskset -c 0-30:2 ./tas generate --stage stadium --seed 12 \
+    --matchup falcon-marth --threads 16 --budget fast --planner basic --playback raw
+done
 ```
 
 | Build | Workers | Seconds | Frames/s | Lines/s |
 | --- | ---: | ---: | ---: | ---: |
-| GNU release | 1 | 142.97 | 278,711 | 4,000 |
-| Clang profile | 1 | 110.22 | 361,529 | 5,189 |
-| GNU release | 16 | 14.55 | 2,738,204 | 39,301 |
-| Clang profile | 16 | 11.68–12.24 | 3,255,819–3,410,554 | 46,731–48,952 |
+| GNU release | 16 | 14.96 | 2,638,829 | 37,640 |
+| Clang profile | 16 | 11.79 | 3,347,923 | 47,755 |
 
-One line is a pair of controller streams ending at the stopping condition or
-the search horizon. Each run used 571,938 lines, 39,847,999 simulated frames
-and 1,070 batches. The input tapes matched byte for byte. Hashes across
-every candidate's pads, observations and stopping counts also matched the
-pre-optimization run on Stadium and on Fountain seed 20261224. These are
+Each run evaluated 563,217 pairs of controller streams in 1,053 batches,
+for 39,485,243 simulated frames. Both runs reproduced the inputs, outcome
+arrays and raw Slippi events from the previous GNU build. These are
 individual wall-clock samples on a shared machine.
 
 ## Batched replay workload
