@@ -1,6 +1,6 @@
 # Experimental Versus stages
 
-This branch contains work in progress on all 29 Versus stages. For showmatches
+This experimental simulator runs all 29 Versus stages. For showmatches
 use the [tas branch](https://github.com/Eppie/melee-brute/tree/tas) and the
 [Melee TAS app](https://github.com/Eppie/melee-tas). Both simulator branches
 start at `eb134ea7` and have different versions of Big Blue and the data loader.
@@ -15,8 +15,10 @@ Run the following from this branch on Linux with the
 uv sync --dev
 make -j8 python-release
 make extract ISO=/path/to/SSBM.iso
+export MSL_CORE_LIBRARY="$PWD/build/melee_core/python-release/libmelee_core.so"
 ulimit -c 0
 .venv/bin/python -m tools.validation.versus_stages
+.venv/bin/python -m pytest -q tests/test_versus_stages.py
 ```
 
 The [test](tools/validation/versus_stages.py) uses Fox and Marth, seed 671513
@@ -25,12 +27,27 @@ copies after every step, including checkpoints and restores. It returns
 a failing status if a stage crashes or the copies diverge. To select stages,
 append their external IDs to the command, for example `6 10 22`.
 
-A clean build completed 27 of 29 stages. Brinstar (6) and Venom (22) crashed.
-Mute City (10) completed that run but crashed in earlier tests. Even a
-successful run still needs comparison with Dolphin for moving collision,
-hazards and random state. The prototype includes additional stage and item
-callbacks adapted from [doldecomp/melee](https://github.com/doldecomp/melee).
-The source inventory and upstream tests still need updating for these ports.
+## What the stage checks cover
+
+All 29 stages passed the copy and restore test. The [regression
+tests](tests/test_versus_stages.py) check specific interactions against
+recordings from NTSC 1.02, including Brinstar’s moving floor, Corneria’s
+lasers, Mute City’s cars and the switch on Peach’s Castle.
+
+A separate Slippi Dolphin comparison used Fox and Marth on every stage
+with seeds 671513 and 478932, playback spawns, UCF Cardinals 1.0 disabled
+and Pokémon Stadium frozen. Each run started at frame -123 and lasted up
+to 2,400 input frames.
+Across 127,373 frames, both fighters’ positions, actions, damage, stocks,
+jumps, shield health, hitlag, facing, airborne and hurtbox states matched.
+Frame-start and first-port pre-input random seeds also matched. The 253,050
+item updates agreed on timing, identity, state, motion, damage, timer and
+owner. The comparison excluded the four item-specific bytes.
+
+These samples cover two seeds and one matchup. Other hazard sequences,
+character interactions and replay metadata still need separate checks.
+The stage and item callbacks are adapted from
+[doldecomp/melee](https://github.com/doldecomp/melee).
 See the [upstream contribution notes](CONTRIBUTING.md#source-and-documentation-ownership).
 
 ---

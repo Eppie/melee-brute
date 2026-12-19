@@ -1,11 +1,10 @@
 # Active work
 
-- Finish the 22 additional Versus stages on the [experimental branch](https://github.com/Eppie/melee-brute/tree/versus-stages).
-  Reproduce Brinstar, Mute City and Venom crashes with the branch's
-  `python -m tools.validation.versus_stages 6 10 22`. Check moving platforms,
-  hazards and random state against Dolphin, then test reset, copy, save
-  and restore. Preserve Big Blue on the tas branch and the existing seeded
-  six-stage draw when integrating the verified changes into the generator.
+- Expand [Versus stage checks](../README.md#what-the-stage-checks-cover)
+  to more fighters and longer hazard cycles. Before generator integration,
+  reconcile the two versions of Big Blue and the stage loader. Check
+  targeting, recovery and replay export on the additional stages while
+  preserving the seeded six-stage draw.
 
 - Public release: decide licensing/attribution for original and imported code.
 - Review remote branches and GitHub's LFS archive setting before changing visibility.
