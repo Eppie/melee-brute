@@ -57,8 +57,31 @@ Frame-start and first-port pre-input random seeds also matched. The 253,050
 item updates agreed on timing, identity, state, motion, damage, timer and
 owner. The comparison excluded the four item-specific bytes.
 
-These samples cover two seeds and one matchup. Other hazard sequences,
-character interactions and replay metadata still need separate checks.
+The [app's playback checks](https://github.com/Eppie/melee-tas/blob/main/RELEASE.md#versus-stages)
+also rotate the full roster through the stages. A match only exercises the
+hazards and interactions reached by its inputs.
+
+## Comparing gameplay with the matching decompilation
+
+The [source manifest](src/source_manifest.tsv) records the status of each
+import at [the pinned revision](src/upstream.lock). For a reference build
+of the original console executable, follow the setup instructions in
+[doldecomp/melee at 2f8eab8](https://github.com/doldecomp/melee/tree/2f8eab8ebd7a2d25541e125abfa246defe1bacec).
+In that checkout, with your extracted NTSC 1.02 executable in place, run
+
+```sh
+python3 configure.py
+ninja build/GALE01/ok build/GALE01/report.json
+sha1sum -c config/GALE01/build.sha1
+cmp orig/GALE01/sys/main.dol build/GALE01/main.dol
+```
+
+That revision reproduced the original executable byte for byte. Its build
+report matched all 1,687 functions across the 37 `src/melee/gr/` C files
+listed in this fork's manifest. Use those functions to check game logic.
+The simulator builds adapted code for a different memory layout and omits
+rendering. Playback checks catch differences introduced by those changes,
+such as collision depending on a material animation on Rainbow Cruise.
 
 The instructions below describe the upstream projects. Use the app's
 [setup instructions](https://github.com/Eppie/melee-tas#try-slipstream)
