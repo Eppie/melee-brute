@@ -74,7 +74,48 @@ void mpIsland_8005A6F8(void)
     mpIsland_80458E88.x10 = NULL;
     mpIsland_80458E88.x14 = NULL;
     mpIsland_80458E88.x20 = NULL;
+#ifdef MSL_CORE_NATIVE
+    mpIsland_80458E88.msl_indexed = false;
+    mpIsland_80458E88.msl_reversed = false;
+#endif
 }
+
+#ifdef MSL_CORE_NATIVE
+// Index the same vertex intervals as 8005AE1C. A chain can span more
+// than its first line's joint. Keep the full walk for overlapping maps.
+static bool msl_mp_index_islands(MapCollData* map)
+{
+    CollJoint* joints = mpGetGroundCollJoint();
+    mp_UnkStruct0* lists[] = { mpIsland_80458E88.next, mpIsland_80458E88.x4 };
+    int i, j;
+
+    for (i = 0; i < map->joint_count; ++i) {
+        joints[i].msl_islands = NULL;
+    }
+    for (j = 0; j < 2; ++j) {
+        mp_UnkStruct0* cur;
+        for (cur = lists[j]; cur != NULL; cur = cur->next) {
+            bool indexed = false;
+            for (i = 0; i < map->joint_count; ++i) {
+                int start = joints[i].inner->vtx_start;
+                int end = start + joints[i].inner->vtx_count;
+                if ((cur->x4 < start && cur->x6 < start) ||
+                    (cur->x4 >= end && cur->x6 >= end))
+                {
+                    continue;
+                }
+                if (indexed) {
+                    return false;
+                }
+                cur->msl_joint_next = joints[i].msl_islands;
+                joints[i].msl_islands = cur;
+                indexed = true;
+            }
+        }
+    }
+    return true;
+}
+#endif
 
 void mpIsland_8005A728(void)
 {
@@ -228,6 +269,74 @@ void mpIsland_8005A728(void)
     }
 
     *ceiling_tail = prev;
+#ifdef MSL_CORE_NATIVE
+    mpIsland_80458E88.msl_indexed = msl_mp_index_islands(map);
+#endif
+}
+
+#ifdef MSL_CORE_NATIVE
+// With unchanged membership each static list simply reverses. Cancel
+// pairs of reversals until a reader or a visibility change needs order.
+// The dynamic suffix has its own ordering and never participates.
+static void msl_mp_reverse_static(mp_UnkStruct0** head, mp_UnkStruct0** tail,
+                                  mp_UnkStruct0* dynamic)
+{
+    mp_UnkStruct0* cur = *head;
+    mp_UnkStruct0* prev = dynamic;
+    if (tail != NULL) {
+        *tail = cur == dynamic ? NULL : cur;
+    }
+    while (cur != dynamic) {
+        mp_UnkStruct0* next = cur->next;
+        cur->next = prev;
+        prev = cur;
+        cur = next;
+    }
+    *head = prev;
+}
+
+static void msl_mp_order_islands(void)
+{
+    struct mpIsland_80458E88_t* root = &mpIsland_80458E88;
+    if (root->msl_reversed) {
+        msl_mp_reverse_static(&root->next, &root->x8, root->x10);
+        msl_mp_reverse_static(&root->x4, &root->xC, root->x14);
+        msl_mp_reverse_static(&root->x18, NULL, NULL);
+        msl_mp_reverse_static(&root->x1C, NULL, NULL);
+        root->msl_reversed = false;
+    }
+}
+
+static bool msl_mp_move_islands(int id, int start, int count, bool visible)
+{
+    CollJoint* joint = &mpGetGroundCollJoint()[id];
+    mp_UnkStruct0* cur;
+    CollVtx* vtx;
+
+    if (!mpIsland_80458E88.msl_indexed || start != joint->inner->vtx_start ||
+        count != joint->inner->vtx_count)
+    {
+        return false;
+    }
+    vtx = mpGetGroundCollVtx();
+    for (cur = joint->msl_islands; cur != NULL; cur = cur->msl_joint_next) {
+        if (((cur->x20 & 2) == 0) != visible) {
+            return false;
+        }
+        cur->x8 = (Vec3) { vtx[cur->x4].pos.x, vtx[cur->x4].pos.y, 0 };
+        cur->x14 = (Vec3) { vtx[cur->x6].pos.x, vtx[cur->x6].pos.y, 0 };
+    }
+    mpIsland_80458E88.msl_reversed = !mpIsland_80458E88.msl_reversed;
+    return true;
+}
+#endif
+
+mp_UnkStruct0* msl_mp_island_floors(void)
+{
+#ifdef MSL_CORE_NATIVE
+    msl_mp_order_islands();
+#endif
+    return mpIsland_80458E88.next;
 }
 
 mp_UnkStruct0* mpIsland_8005AB54(int surface_idx)
@@ -237,7 +346,7 @@ mp_UnkStruct0* mpIsland_8005AB54(int surface_idx)
         bool done;
         mp_UnkStruct0* cur;
 
-        for (cur = mpIsland_80458E88.next; cur; cur = cur->next) {
+        for (cur = msl_mp_island_floors(); cur; cur = cur->next) {
             int j, j_next;
             for (j = cur->x24; j != -1; j = j_next) {
                 if (j == surface_idx) {
@@ -609,43 +718,50 @@ void mpIsland_8005B004(mp_UnkStruct0** arg0, mp_UnkStruct0** arg1, int arg2,
     }
 }
 
+static void msl_mp_update_static(int id, int start, int count, bool visible)
+{
+    struct mpIsland_80458E88_t* root = &mpIsland_80458E88;
+
+#ifdef MSL_CORE_NATIVE
+    if (msl_mp_move_islands(id, start, count, visible)) {
+        return;
+    }
+    msl_mp_order_islands();
+#else
+    (void) id;
+#endif
+    if (root->x8 != NULL) {
+        root->x8->next = NULL;
+    } else {
+        root->next = NULL;
+    }
+    if (root->xC != NULL) {
+        root->xC->next = NULL;
+    } else {
+        root->x4 = NULL;
+    }
+
+    root->x8 = mpIsland_8005AE1C(&root->next, &root->x18, start, count, visible);
+    root->xC = mpIsland_8005AE1C(&root->x4, &root->x1C, start, count, visible);
+}
+
 void mpIsland_8005B334(int arg0, int arg1, int arg2, bool arg3)
 {
-    mp_UnkStruct0* tail1;
-    mp_UnkStruct0* tail2;
+    struct mpIsland_80458E88_t* root = &mpIsland_80458E88;
 
-    if (mpIsland_80458E88.x8 != NULL) {
-        mpIsland_80458E88.x8->next = NULL;
-    } else {
-        mpIsland_80458E88.next = NULL;
-    }
-
-    if (mpIsland_80458E88.xC != NULL) {
-        mpIsland_80458E88.xC->next = NULL;
-    } else {
-        mpIsland_80458E88.x4 = NULL;
-    }
-
-    tail1 = mpIsland_8005AE1C(&mpIsland_80458E88.next, &mpIsland_80458E88.x18, arg1,
-                      arg2, arg3);
-    tail2 = mpIsland_8005AE1C(&mpIsland_80458E88.x4, &mpIsland_80458E88.x1C, arg1,
-                      arg2, arg3);
-    mpIsland_8005B004(&mpIsland_80458E88.x10, &mpIsland_80458E88.x20, arg0, 1,
-                      arg1, arg2, arg3);
-    mpIsland_8005B004(&mpIsland_80458E88.x14, &mpIsland_80458E88.x20, arg0, 2,
-                      arg1, arg2, arg3);
+    msl_mp_update_static(arg0, arg1, arg2, arg3);
+    mpIsland_8005B004(&root->x10, &root->x20, arg0, 1, arg1, arg2, arg3);
+    mpIsland_8005B004(&root->x14, &root->x20, arg0, 2, arg1, arg2, arg3);
 
     // The first element prepended to each list remains its tail.
-    if (tail1 != NULL) {
-        tail1->next = mpIsland_80458E88.x10;
+    if (root->x8 != NULL) {
+        root->x8->next = root->x10;
     } else {
-        mpIsland_80458E88.next = mpIsland_80458E88.x10;
+        root->next = root->x10;
     }
-    mpIsland_80458E88.x8 = tail1;
-    if (tail2 != NULL) {
-        tail2->next = mpIsland_80458E88.x14;
+    if (root->xC != NULL) {
+        root->xC->next = root->x14;
     } else {
-        mpIsland_80458E88.x4 = mpIsland_80458E88.x14;
+        root->x4 = root->x14;
     }
-    mpIsland_80458E88.xC = tail2;
 }

@@ -3,6 +3,7 @@
 #include "gr/ground.h"
 #include "lb/lbarchive.h"
 #include "mp/mpcoll.h"
+#include "mp/mpisland.h"
 #include "mp/mplib.h"
 #include "mp/types.h"
 #include "platform/files.h"
@@ -12,6 +13,76 @@
 #include <string.h>
 
 #ifdef MSL_CORE_NATIVE
+// Compare consecutive moves, including visibility changes between reads,
+// against the original full list walk. A dynamic floor follows the tail.
+static bool msl_test_island_list(mp_UnkStruct0* cur, mp_UnkStruct0* ref,
+                                 mp_UnkStruct0* suffix)
+{
+    while (ref != NULL) {
+        if (cur == NULL || cur->x24 != ref->x24 || cur->x20 != ref->x20 ||
+            memcmp(&cur->x8, &ref->x8, sizeof(Vec3)) ||
+            memcmp(&cur->x14, &ref->x14, sizeof(Vec3)))
+        {
+            return false;
+        }
+        cur = cur->next;
+        ref = ref->next;
+    }
+    return cur == suffix;
+}
+
+static bool msl_test_island_updates(void)
+{
+    Vec2 vertices[8] = { 0 };
+    MapLine lines[9] = { 0 };
+    MapJoint joints[4] = { 0 };
+    MapCollData map = { .verts = vertices, .vert_count = 8,
+                        .lines = lines, .line_count = 9,
+                        .floor_count = 4, .ceiling_start = 4,
+                        .ceiling_count = 4, .dynamic_start = 8,
+                        .dynamic_count = 1, .joints = joints, .joint_count = 4 };
+    struct mpIsland_80458E88_t* root = &mpIsland_80458E88;
+    mp_UnkStruct0 copy[8], *floors = copy, *ceilings = copy + 4;
+    mp_UnkStruct0 *hidden_floors = NULL, *hidden_ceilings = NULL;
+    for (int i = 0; i < 4; ++i) {
+        joints[i].vtx_start = 2 * i;
+        joints[i].vtx_count = 2;
+        lines[i] = (MapLine) { 2 * i, 2 * i + 1, -1, -1, -1, -1,
+                               CollLine_Floor, 0 };
+        lines[i + 4] = lines[i];
+        lines[i + 4].hi_flags = CollLine_Ceiling;
+    }
+    joints[0].dynamic_start = 8;
+    joints[0].dynamic_count = 1;
+    lines[8] = lines[0];
+    lines[8].hi_flags |= 0x10;
+    mpLibLoad(&map);
+    if (!root->msl_indexed) return false;
+    for (int i = 0; i < 8; ++i) {
+        copy[i] = i == 0 ? *root->next : i == 4 ? *root->x4 : *copy[i - 1].next;
+    }
+    for (int i = 0; i < 8; ++i) {
+        copy[i].next = (i % 4 == 3) ? NULL : &copy[i + 1];
+    }
+    for (int i = 0; i < 128; ++i) {
+        int id = i % 4;
+        bool visible = (i & 8) == 0 || id == 1;
+        mpGetGroundCollVtx()[2 * id].pos.x = i;
+        mpIsland_8005B334(id, 2 * id, 2, visible);
+        mpIsland_8005AE1C(&floors, &hidden_floors, 2 * id, 2, visible);
+        mpIsland_8005AE1C(&ceilings, &hidden_ceilings, 2 * id, 2, visible);
+        if ((i % 5 == 0 || i % 7 == 0 || i == 127) &&
+            (!msl_test_island_list(msl_mp_island_floors(), floors, root->x10) ||
+             !msl_test_island_list(root->x4, ceilings, NULL) ||
+             !msl_test_island_list(root->x18, hidden_floors, NULL) ||
+             !msl_test_island_list(root->x1C, hidden_ceilings, NULL)))
+        {
+            return false;
+        }
+    }
+    return root->x10 != NULL;
+}
+
 static bool msl_test_all_floors(Fighter_GObj* fighter, int id)
 {
     (void) fighter;
@@ -193,6 +264,10 @@ int main(int argc, char** argv)
         }
         *v1 = saved;
         mpUncheckBounding();
+    }
+    if (!msl_test_island_updates()) {
+        fprintf(stderr, "moving island order or endpoints differ\n");
+        return 1;
     }
 #endif
     msl_smoke_context_destroy(&context);

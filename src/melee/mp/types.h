@@ -22,6 +22,10 @@ struct mpIsland_80458E88_t {
     /* +18 */ mp_UnkStruct0* x18;
     /* +1C */ mp_UnkStruct0* x1C;
     /* +20 */ mp_UnkStruct0* x20;
+#ifdef MSL_CORE_NATIVE
+    bool msl_indexed;
+    bool msl_reversed;
+#endif
 };
 
 struct mpIsland_PaletteEntry {
@@ -45,6 +49,9 @@ struct mp_UnkStruct0 {
     /* +28 */ short x28;
     /* +2A */ short x2A;
     /* +2C */ mp_UnkStruct3* ptr;
+#ifdef MSL_CORE_NATIVE
+    mp_UnkStruct0* msl_joint_next;
+#endif
 };
 
 struct MapLine {
@@ -130,6 +137,9 @@ struct CollJoint {
     /* 0x28 */ void* x28;
     /* 0x2C */ mpLib_Callback x2C;
     /* 0x30 */ Ground* x30;
+#ifdef MSL_CORE_NATIVE
+    mp_UnkStruct0* msl_islands;
+#endif
 }; /* size = 0x34 */
 STATIC_ASSERT(sizeof(struct CollJoint) == 0x34);
 
