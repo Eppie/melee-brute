@@ -312,7 +312,13 @@ void grFourside_801F3274(Ground_GObj* gobj)
                 if (fVar1 < 0.0f) {
                     fVar1 = -fVar1;
                 }
+                // The archive stores -5 and -8 for downward travel.
+                // GALE01 801F34BC..34CC takes the magnitude of the
+                // minimum before subtracting the distance from the origin.
                 temp_fVar1 = grFs_804D69D8->crane_iron_down_min;
+                if (temp_fVar1 < 0.0f) {
+                    temp_fVar1 = -temp_fVar1;
+                }
                 gp->gv.foursideCrane.x10 =
                     gp->gv.foursideCrane.x10 -
                     (((s32) fVar1 != 0 ? HSD_Randi(fVar1) : 0) + temp_fVar1);
@@ -329,6 +335,9 @@ void grFourside_801F3274(Ground_GObj* gobj)
                 // GALE01 801F3568 reads the upward minimum at +0x1C.
                 // Add it to the random distance before adding the origin.
                 temp_fVar1 = grFs_804D69D8->crane_iron_up_min;
+                if (temp_fVar1 < 0.0f) {
+                    temp_fVar1 = -temp_fVar1;
+                }
                 gp->gv.foursideCrane.x10 =
                     gp->gv.foursideCrane.x10 +
                     (((s32) fVar1 != 0 ? HSD_Randi(fVar1) : 0) + temp_fVar1);
