@@ -88,7 +88,6 @@ enum {
     MSL_CORE_STICK_SCALE = 80,
 };
 
-extern void Camera_8002B3D4(void* arg0);
 extern StageData grIz_803E0E5C;
 extern StageData grNBa_803E7E38;
 extern StageData grNLa_803E7F90;
@@ -1288,8 +1287,9 @@ static int match_construct(MslCoreMatch* match,
             fprintf(stderr, "failed to create headless gameplay camera GObj\n");
             return -1;
         }
-        HSD_GObj_SetupProc(camera_gobj, (void (*)(HSD_GObj*)) Camera_8002B3D4,
-                           0x12);
+        // Ground_EnableMatchCamera selects standard or fixed from the DAT.
+        // Dispatch that mode every frame, as Camera_80030688 does on GALE01.
+        HSD_GObj_SetupProc(camera_gobj, fn_8002F360, 0x12);
     }
     // All supported stages enter through their source StageData owners,
     // with Ground storage redirected into this Match.
