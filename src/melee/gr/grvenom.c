@@ -64,7 +64,7 @@ static inline bool Stage_IsOutsideBlastZoneWithMargin(Vec3* pos, f32 margin)
     return false;
 }
 
-#include "grstarfox.h"
+#include "runtime/grstarfox.h"
 
 static grVe_Data msl_venom_map = {
     {

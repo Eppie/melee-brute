@@ -482,3 +482,38 @@ src/melee/it/items/itkirbycutterbeam.c	src/melee/it/items/itkirbycutterbeam.c	Ma
 src/melee/it/items/itkirbygamewatchchefpan.c	src/melee/it/items/itkirbygamewatchchefpan.c	Matching	kirby-source-packet	compiled canonical Kirby item owner (gamewatchchefpan)
 src/melee/it/items/itkirbyhammer.c	src/melee/it/items/itkirbyhammer.c	Matching	kirby-source-packet	compiled canonical Kirby item owner (hammer)
 src/melee/it/items/itkirbyyoshispecialn.c	src/melee/it/items/itkirbyyoshispecialn.c	Matching	kirby-source-packet	compiled canonical Kirby item owner (yoshispecialn)
+src/melee/gr/grbigblue.c	src/melee/gr/grbigblue.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grcastle.c	src/melee/gr/grcastle.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grcorneria.c	src/melee/gr/grcorneria.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grflatzone.c	src/melee/gr/grflatzone.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grfourside.c	src/melee/gr/grfourside.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grfzerocar.c	src/melee/gr/grfzerocar.c	Matching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grgarden.c	src/melee/gr/grgarden.c	Matching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grgreatbay.c	src/melee/gr/grgreatbay.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grgreens.c	src/melee/gr/grgreens.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/gricemt.c	src/melee/gr/gricemt.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grinishie1.c	src/melee/gr/grinishie1.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grinishie2.c	src/melee/gr/grinishie2.c	Matching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grkongo.c	src/melee/gr/grkongo.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grkraid.c	src/melee/gr/grkraid.c	Matching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grmutecity.c	src/melee/gr/grmutecity.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/groldkongo.c	src/melee/gr/groldkongo.c	Matching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/groldyoshi.c	src/melee/gr/groldyoshi.c	Matching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/gronett.c	src/melee/gr/gronett.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grpura.c	src/melee/gr/grpura.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grrcruise.c	src/melee/gr/grrcruise.c	Matching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grshrine.c	src/melee/gr/grshrine.c	Matching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grvenom.c	src/melee/gr/grvenom.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/gryorster.c	src/melee/gr/gryorster.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/gr/grzebes.c	src/melee/gr/grzebes.c	NonMatching	versus-stages	canonical stage source adapted for hosted simulation
+src/melee/it/items/it_2E6A.c	src/melee/it/items/it_2E6A.c	Matching	versus-stages	canonical stage item source adapted for hosted simulation
+src/melee/it/items/itarwinglaser.c	src/melee/it/items/itarwinglaser.c	NonMatching	versus-stages	canonical stage item source adapted for hosted simulation
+src/melee/it/items/itgreatfoxlaser.c	src/melee/it/items/itgreatfoxlaser.c	Matching	none	canonical stage item source
+src/melee/it/items/itklap.c	src/melee/it/items/itklap.c	Matching	none	canonical stage item source
+src/melee/it/items/itkyasarin.c	src/melee/it/items/itkyasarin.c	NonMatching	none	canonical stage item source
+src/melee/it/items/itkyasarinegg.c	src/melee/it/items/itkyasarinegg.c	Matching	none	canonical stage item source
+src/melee/it/items/ittincle.c	src/melee/it/items/ittincle.c	Matching	none	canonical stage item source
+src/melee/it/items/ittools.c	src/melee/it/items/ittools.c	Matching	none	canonical stage item source
+src/melee/it/items/itwhispyapple.c	src/melee/it/items/itwhispyapple.c	Matching	none	canonical stage item source
+src/melee/it/items/itwhitebea.c	src/melee/it/items/itwhitebea.c	Matching	versus-stages	canonical stage item source adapted for hosted simulation
+src/melee/lb/lbshadow.c	src/melee/lb/lbshadow.c	NonMatching	versus-stages	canonical shadow source adapted for hosted simulation

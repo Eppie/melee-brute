@@ -44,7 +44,7 @@
 
 #include <runtime/context.h>
 #include <runtime/source_state.h>
-#include "grstarfox.h"
+#include "runtime/grstarfox.h"
 
 /* 1DD654 */ static void grCorneria_801DD654(Ground_GObj*);
 /* 1DD658 */ static void grCorneria_801DD658(Ground_GObj*);
