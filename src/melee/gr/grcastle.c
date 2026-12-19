@@ -416,6 +416,15 @@ void grCastle_801CD8A8(Ground_GObj* gobj)
         if (gp->gv.castle9.dynamics[i].data != NULL) {
             grLib_801C9B8C(&gp->gv.castle9.dynamics[i]);
             grCastle_801D0D24();
+#ifdef MSL_CORE_HOSTED
+        } else if (i < ARRAY_SIZE(grCs_803B7EA8.e) &&
+                   Ground_801C3FA4(gobj, grCs_803B7EA8.e[i].depth) != NULL)
+        {
+            // GrCs.dat defines dynamicsdata_flag6 on each of these joints.
+            // Headless builds omit cloth simulation. Preserve the wind draw
+            // after each flag (GALE01 801CD930) before fighter damage runs.
+            grCastle_801D0D24();
+#endif
         }
     }
 }
