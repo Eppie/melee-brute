@@ -4,6 +4,8 @@
 #include "runtime/scalar.h"
 #include "ft/ftlib.h"
 #include "gr/ground.h"
+#include "it/itzako.h"
+#include "it/types.h"
 
 #include <baselib/fog.h>
 #include <stdio.h>
@@ -180,6 +182,23 @@ int main(int argc, char** argv)
     if (msl_core_match_reset(&matches[0], &game_data, &config, &input) != 0 ||
         !whispy_is(&matches[0], MSL_WHISPY_NONE))
         goto fail;
+
+    // The shared bounce callback used to overwrite the low half of the
+    // owner pointer on 64-bit hosts, crashing Birdo's destruction callback.
+    {
+        Item birdo = { 0 }, bear = { 0 };
+        HSD_GObj owner = { 0 };
+        msl_core_bind_match(&matches[0]);
+        birdo.xDD4_itemVar.kyasarin.x20 = &owner;
+        bear.xDD4_itemVar.whitebea.x20 = &owner;
+        it_8027C9D8(&birdo);
+        it_8027C9D8(&bear);
+        if (birdo.xDD4_itemVar.kyasarin.x20 != &owner ||
+            bear.xDD4_itemVar.whitebea.x20 != &owner ||
+            !birdo.xDD4_itemVar.kyasarin.common.x14.z ||
+            !bear.xDD4_itemVar.whitebea.common.x14.z)
+            goto fail;
+    }
 
     free(snapshot);
     for (i = 0; i < 3; ++i) msl_core_match_destroy(&matches[i]);

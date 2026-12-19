@@ -115,7 +115,7 @@ void it_802E3400(Item_GObj* gobj)
     ip->xDCC_flag.b3 = 1;
     it_802762BC(ip);
     it_8027B964(gobj, 0);
-    ip->xDD4_itemVar.whitebea.x18 = 0;
+    ip->xDD4_itemVar.whitebea.common.x14.y = 0;
     Item_80268E5C(gobj, 0xA, ITEM_ANIM_UPDATE);
 }
 
@@ -766,7 +766,7 @@ void it_802E48B4(Item_GObj* gobj)
     Item* ip = GET_ITEM(gobj);
     it_802762BC(ip);
     it_8027B964(gobj, 0);
-    ip->xDD4_itemVar.whitebea.x18 = 0;
+    ip->xDD4_itemVar.whitebea.common.x14.y = 0;
     Item_80268E5C(gobj, 0xA, ITEM_ANIM_UPDATE);
 }
 

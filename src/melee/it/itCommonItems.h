@@ -145,10 +145,19 @@ typedef struct itWstarAttributes {
     /* +28 */ itWstarAttrEntry x28_entries[1];
 } itWstarAttributes;
 
+// Birdo and Polar Bear share the Zako bounce count (x14.y) and last
+// sound (x14.z). GALE01 8027C79C and 8027C9D8 access these immediately
+// before the stage owner at +0x20. Keep that owner past the entire
+// common state even when the host JObj pointer is wider.
+typedef struct MslZakoCommon {
+    /* ip+DD4 */ HSD_JObj* jobj;
+    /* ip+DD8 */ s32 idx;
+    /* ip+DDC */ Vec3 x8;
+    /* ip+DE8 */ S32Vec3 x14;
+} MslZakoCommon;
+
 typedef struct itKyasarin_ItemVars {
-    /* +0  ip+DD4 */ char pad_0[0x18];
-    /* +18 ip+DEC */ s32 x18;
-    /* +1C ip+DF0 */ char pad_1C[0x4];
+    MslZakoCommon common;
     /* +20 ip+DF4 */ HSD_GObj* x20;
     /* +24 ip+DF8 */ f32 x24;
     /* +28 ip+DFC */ f32 x28;
@@ -1191,10 +1200,7 @@ typedef struct itPokemonSpawn_DatAttrs {
 STATIC_ASSERT(sizeof(itPokemonSpawn_DatAttrs) == 0x2BC);
 
 typedef struct itZako_ItemVars {
-    /* ip+DD4 */ HSD_JObj* jobj;
-    /* ip+DD8 */ s32 idx;
-    /* ip+DDC */ Vec3 x8;
-    /* ip+DE8 */ S32Vec3 x14;
+    MslZakoCommon common;
     /* ip+DF4 */ s32 x20;
     /* ip+DF8 */ s32 x24;
     /* ip+DFC */ s32 x28;
@@ -1324,9 +1330,7 @@ typedef struct itYaku_ItemVars {
 } itYaku_ItemVars;
 
 typedef struct itWhiteBea_ItemVars {
-    /*  +0 ip+DD4 */ char pad_0[0x18];
-    /* +18 ip+DEC */ s32 x18;
-    /* +1C ip+DF0 */ char pad_1C[0x4];
+    MslZakoCommon common;
     /* +20 ip+DF4 */ Item_GObj* x20;
     /* +24 ip+DF8 */ char pad_24[0x4];
     /* +28 ip+DFC */ s32 x28;

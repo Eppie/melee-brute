@@ -106,9 +106,9 @@ Item_GObj* it_8027B5B0(ItemKind kind, Vec3* pos, HSD_JObj* jobj, Vec3* vel,
         } else
 #endif
         {
-        ip->xDD4_itemVar.zako.jobj = jobj;
-        ip->xDD4_itemVar.zako.idx = -1;
-        ip->xDD4_itemVar.zako.x14.z = 0;
+        ip->xDD4_itemVar.zako.common.jobj = jobj;
+        ip->xDD4_itemVar.zako.common.idx = -1;
+        ip->xDD4_itemVar.zako.common.x14.z = 0;
         }
         ip->x378_itemColl.x34_flags.b1234 = 3;
     }
@@ -137,14 +137,14 @@ void it_8027B730(Item_GObj* item_gobj)
     } else
 #endif
     {
-    item->xDD4_itemVar.zako.jobj = 0;
-    item->xDD4_itemVar.zako.idx = -1;
-    item->xDD4_itemVar.zako.x8.z = 0.0f;
-    item->xDD4_itemVar.zako.x8.x = 0.0f;
-    item->xDD4_itemVar.zako.x8.y = 1.0f;
-    item->xDD4_itemVar.zako.x14.x = 0;
-    item->xDD4_itemVar.zako.x14.y = 0;
-    item->xDD4_itemVar.zako.x14.z = 0;
+    item->xDD4_itemVar.zako.common.jobj = 0;
+    item->xDD4_itemVar.zako.common.idx = -1;
+    item->xDD4_itemVar.zako.common.x8.z = 0.0f;
+    item->xDD4_itemVar.zako.common.x8.x = 0.0f;
+    item->xDD4_itemVar.zako.common.x8.y = 1.0f;
+    item->xDD4_itemVar.zako.common.x14.x = 0;
+    item->xDD4_itemVar.zako.common.x14.y = 0;
+    item->xDD4_itemVar.zako.common.x14.z = 0;
     }
     it_80275228(item_gobj);
     it_80275240(item_gobj);
@@ -344,18 +344,18 @@ block_7:
     sp74.z = HSD_JObjGetRotationZ(item_jobj);
 
     it_8027BB1C(&sp5C, &sp74);
-    if (lbVector_AngleXY(&item->xDD4_itemVar.zako.x8, &sp68) > 0.00017453292f)
+    if (lbVector_AngleXY(&item->xDD4_itemVar.zako.common.x8, &sp68) > 0.00017453292f)
     {
-        item->xDD4_itemVar.zako.x8 = sp68;
-        item->xDD4_itemVar.zako.x14.x = (s32) arg9;
+        item->xDD4_itemVar.zako.common.x8 = sp68;
+        item->xDD4_itemVar.zako.common.x14.x = (s32) arg9;
     }
-    temp_f1 = lbVector_AngleXY(&sp5C, &item->xDD4_itemVar.zako.x8);
-    if ((temp_f1 < 0.00017453292f) || item->xDD4_itemVar.zako.x14.x < 2) {
+    temp_f1 = lbVector_AngleXY(&sp5C, &item->xDD4_itemVar.zako.common.x8);
+    if ((temp_f1 < 0.00017453292f) || item->xDD4_itemVar.zako.common.x14.x < 2) {
         var_f29 = sp68.x;
         var_f28 = sp68.y;
     } else {
-        var_f29 = temp_f1 / (f32) item->xDD4_itemVar.zako.x14.x;
-        item->xDD4_itemVar.zako.x14.x--;
+        var_f29 = temp_f1 / (f32) item->xDD4_itemVar.zako.common.x14.x;
+        item->xDD4_itemVar.zako.common.x14.x--;
         if (((sp5C.x * sp68.y) - (sp5C.y * sp68.x)) < 0) {
             var_f29 = -var_f29;
         }
@@ -423,19 +423,19 @@ void it_8027C0F0(Item_GObj* item_gobj, Vec3* arg1, f64 arg8, f32 arg9)
         sp74.z = HSD_JObjGetRotationZ(item_jobj);
         it_8027BB1C(&sp5C, &sp74);
 
-        if (lbVector_AngleXY(&item->xDD4_itemVar.zako.x8, &sp68) >
+        if (lbVector_AngleXY(&item->xDD4_itemVar.zako.common.x8, &sp68) >
             0.00017453292f)
         {
-            item->xDD4_itemVar.zako.x8 = sp68;
-            item->xDD4_itemVar.zako.x14.x = (s32) arg9;
+            item->xDD4_itemVar.zako.common.x8 = sp68;
+            item->xDD4_itemVar.zako.common.x14.x = (s32) arg9;
         }
-        temp_f1 = lbVector_AngleXY(&sp5C, &item->xDD4_itemVar.zako.x8);
-        if ((temp_f1 < 0.00017453292f) || item->xDD4_itemVar.zako.x14.x < 2) {
+        temp_f1 = lbVector_AngleXY(&sp5C, &item->xDD4_itemVar.zako.common.x8);
+        if ((temp_f1 < 0.00017453292f) || item->xDD4_itemVar.zako.common.x14.x < 2) {
             var_f29 = sp68.x;
             var_f28 = sp68.y;
         } else {
-            var_f29 = temp_f1 / (f32) item->xDD4_itemVar.zako.x14.x;
-            item->xDD4_itemVar.zako.x14.x--;
+            var_f29 = temp_f1 / (f32) item->xDD4_itemVar.zako.common.x14.x;
+            item->xDD4_itemVar.zako.common.x14.x--;
             if (((sp5C.x * sp68.y) - (sp5C.y * sp68.x)) < 0) {
                 var_f29 = -var_f29;
             }
@@ -473,10 +473,10 @@ void it_8027C56C(Item_GObj* item_gobj, f32 y_rot)
     HSD_JObjSetRotationY(item_jobj, M_PI_2 * y_rot);
     HSD_JObjSetRotationZ(item_jobj, 0.0f);
 
-    item->xDD4_itemVar.zako.x8.z = 0.0f;
-    item->xDD4_itemVar.zako.x8.x = 0.0f;
-    item->xDD4_itemVar.zako.x8.y = 1.0f;
-    item->xDD4_itemVar.zako.x14.x = 0U;
+    item->xDD4_itemVar.zako.common.x8.z = 0.0f;
+    item->xDD4_itemVar.zako.common.x8.x = 0.0f;
+    item->xDD4_itemVar.zako.common.x8.y = 1.0f;
+    item->xDD4_itemVar.zako.common.x14.x = 0U;
 }
 
 bool it_8027C794(Item_GObj* gobj)
@@ -493,8 +493,8 @@ bool it_8027C79C(Item_GObj* item_gobj)
         item = GET_ITEM(item_gobj);
         it_8027C9D8(item);
         it_8027B964(item_gobj, 1);
-        item->xDD4_itemVar.zako.x14.y++;
-        if (item->xDD4_itemVar.zako.x14.y > it_804D6D40->x0) {
+        item->xDD4_itemVar.zako.common.x14.y++;
+        if (item->xDD4_itemVar.zako.common.x14.y > it_804D6D40->x0) {
             it_8027CC88(item_gobj);
             return true;
         }
@@ -589,11 +589,11 @@ void it_8027C9D8(Item* item)
     s32 var_r3;
 
     var_r3 = spC[HSD_Randi(4)];
-    while (var_r3 == item->xDD4_itemVar.zako.x14.z) {
+    while (var_r3 == item->xDD4_itemVar.zako.common.x14.z) {
         var_r3 = spC[HSD_Randi(4)];
     }
-    item->xDD4_itemVar.zako.x14.z = var_r3;
-    Item_8026AE84(item, item->xDD4_itemVar.zako.x14.z, 127, 64);
+    item->xDD4_itemVar.zako.common.x14.z = var_r3;
+    Item_8026AE84(item, item->xDD4_itemVar.zako.common.x14.z, 127, 64);
 }
 
 bool it_8027CA7C(HSD_GObj* gobj)

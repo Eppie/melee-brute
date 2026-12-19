@@ -39,7 +39,7 @@ static inline s32 grZakoGenerator_GetSourceIndex(Item* ip)
     memcpy(&result, (uint8_t*) &ip->xDD4_itemVar + 0x04, sizeof(result));
     return result;
 #else
-    return ip->xDD4_itemVar.zako.idx;
+    return ip->xDD4_itemVar.zako.common.idx;
 #endif
 }
 
@@ -249,7 +249,7 @@ void grZakoGenerator_801CA8B4(int arg0)
                                 if (gobj != NULL) {
                                     Item* ip = GET_ITEM(gobj);
                                     lbl_8049F030.x4->entries[idx].x4 = gobj;
-                                    ip->xDD4_itemVar.zako.idx = idx;
+                                    ip->xDD4_itemVar.zako.common.idx = idx;
                                 }
                             }
                         }
@@ -313,7 +313,7 @@ void grZakoGenerator_801CACB8(Item_GObj* gobj)
             } else {
                 lbl_8049F030.x4->entries[idx].x2 = -1;
             }
-            ip->xDD4_itemVar.zako.idx = -1;
+            ip->xDD4_itemVar.zako.common.idx = -1;
         }
     }
 }

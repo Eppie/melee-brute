@@ -550,7 +550,7 @@ bool it_802EDDC0(Item_GObj* gobj)
             ip = GET_ITEM(gobj);
             itKyasarin_FlipAndFall(gobj, GET_JOBJ(gobj), ip, &pos);
             it_8027B964(gobj, 0);
-            ip->xDD4_itemVar.kyasarin.x18 = 0;
+            ip->xDD4_itemVar.kyasarin.common.x14.y = 0;
             Item_80268E5C(gobj, 0xA, ITEM_ANIM_UPDATE);
         }
     }
