@@ -307,6 +307,13 @@ int msl_effect_load_stage_bank(MslCoreEffectData* data,
 static void msl_effect_match_dptcl(int link_no, int bank, int gfx_id,
                                    HSD_JObj* jobj)
 {
+    msl_effect_stage_generator(bank, gfx_id);
+}
+
+// Explicit grLib spawns and joint animation events share the same command
+// bank and the same conditional draw at GALE01 8039F250.
+void msl_effect_stage_generator(int bank, int gfx_id)
+{
     if (msl_bound_effect_state == NULL) {
         return;
     }

@@ -69,6 +69,7 @@ int msl_effect_load_stage_bank(MslCoreEffectData* data,
                                s32 internal_stage_id, HSD_Archive* archive);
 #endif
 // Installs the match-time joint-animation particle callback.
+void msl_effect_stage_generator(int bank, int gfx_id);
 void msl_effect_install_match_callbacks(void);
 void msl_effect_match_init(const MslCoreEffectData* data,
                            MslCoreEffectState* state);

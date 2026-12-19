@@ -1,4 +1,7 @@
 #include "grlib.h"
+#ifdef MSL_CORE_HOSTED
+#include "runtime/effects.h"
+#endif
 
 #include "grbigblue.h"
 #include "gricemt.h"
@@ -50,8 +53,7 @@ bool grLib_801C96E8(HSD_GObj* arg0)
 HSD_Generator* grLib_801C96F8(s32 arg0, s32 arg1, Vec3* arg2)
 {
 #ifdef MSL_CORE_HOSTED
-    (void) arg0;
-    (void) arg1;
+    msl_effect_stage_generator(arg1, arg0);
     (void) arg2;
     return NULL;
 #else
