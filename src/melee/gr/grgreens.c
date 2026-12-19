@@ -336,15 +336,18 @@ void grGreens_802139C4(Ground_GObj* gobj)
 {
     Ground* gp = gobj->user_data;
     ftCo_800C06E8(gobj, 9, fn_80213B1C);
-    gp->gv.greens.x0_flags.whole_thing = 0;
-    gp->gv.greens.x4 = NULL;
-    gp->gv.greens.x8_blocks = NULL;
-    gp->gv.greens.xC = randrange(grGr_params->x38_windTimerMax,
-                                 grGr_params->x34_windTimerMin);
-    gp->gv.greens.x10 = 1;
-    gp->gv.greens.x1C = 0;
-    gp->gv.greens.x14 = HSD_Randi(2);
-    gp->gv.greens.x18 = 0;
+    // The wind controller uses integer state, unlike the block manager
+    // whose pointers widen on a native host.
+    struct grGreens_GroundVars2* wind = &gp->gv.greens2;
+    wind->x0 = 0;
+    wind->x4 = 0;
+    wind->x8 = 0;
+    wind->xC = randrange(grGr_params->x38_windTimerMax,
+                         grGr_params->x34_windTimerMin);
+    wind->x10 = 1;
+    wind->x1C = 0;
+    wind->x14 = HSD_Randi(2);
+    wind->x18 = 0;
     grAnime_801C8138(gobj, gp->map_id, 0);
 }
 
@@ -572,12 +575,12 @@ void grGreens_80213C10(Ground_GObj* gobj)
                 int wind_dir;
 
                 gp->gv.greens2.xC++;
-                wind_done = 0;
-                if ((float) gp->gv.greens2.xC > grGr_params->x54) {
-                    return;
-                }
-
-                if ((float) gp->gv.greens2.xC > grGr_params->x58) {
+                // Both expiry and a change of direction branch to the
+                // wind-down animation at 0x802142C4.
+                wind_done = (float) gp->gv.greens2.xC > grGr_params->x54;
+                if (!wind_done &&
+                    (float) gp->gv.greens2.xC > grGr_params->x58)
+                {
                     Vec3 pos;
 
                     jobj = gobj->hsd_obj;

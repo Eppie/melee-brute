@@ -86,3 +86,9 @@ def test_fourside_ufo_arrives_after_rooftop_contacts():
     fox, _ = _fox_marth_trace(msl.Stage.FOURSIDE, 1939)
     assert (fox["action_id"], fox["jumps_left"]) == (43, 2)
     assert fox["pos_y"] == np.float32(72.77310180664062)
+
+
+def test_green_greens_wind_stops_at_the_duration_limit():
+    fox, marth = _fox_marth_trace(msl.Stage.GREEN_GREENS, 1553)
+    assert fox["pos_x"] == np.float32(34.76203918457031)
+    assert marth["pos_x"] == np.float32(33.684120178222656)
