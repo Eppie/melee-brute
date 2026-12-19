@@ -49,6 +49,7 @@ typedef struct MslItemState {
     ItemPickTable pick_table1;
     DamageLogEntry damage_log[15];
     Article* stage_articles[30];
+    Article* stage_hazard;
     s8 x00;
     s32 x08;
     s32 x0C;

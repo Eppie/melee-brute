@@ -307,7 +307,17 @@ int msl_effect_load_stage_bank(MslCoreEffectData* data,
 static void msl_effect_match_dptcl(int link_no, int bank, int gfx_id,
                                    HSD_JObj* jobj)
 {
-    if (bank != 0x1E || msl_bound_effect_state == NULL) {
+    if (msl_bound_effect_state == NULL) {
+        return;
+    }
+    // efLib_Cb_DPtcl routes map effects to grLib, but stage animations
+    // can also emit generators from the shared banks (e.g. Jungle Japes).
+    if (bank != 0x1E) {
+        if ((unsigned) bank <
+            sizeof(msl_effect_banks) / sizeof(msl_effect_banks[0]))
+        {
+            msl_effect_consume_bank_command(&msl_effect_banks[bank], gfx_id);
+        }
         return;
     }
 #ifdef MSL_CORE_NATIVE

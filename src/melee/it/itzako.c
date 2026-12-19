@@ -694,6 +694,8 @@ Item_GObj* it_8027CC88(Item_GObj* item_gobj_arg)
     u32 pad2[4];
 
     item_gobj_var = NULL;
+    // Trophy coins are exclusive to the single-player modes.
+#ifndef MSL_CORE_HOSTED
     if ((gm_IsCurrently1PMode() != 0) && (HSD_Randi(it_804D6D40->x14) == 0)) {
         if (grLib_801C9E40() == 0) {
             var_r30 = Ground_801C5840();
@@ -721,6 +723,7 @@ Item_GObj* it_8027CC88(Item_GObj* item_gobj_arg)
             grLib_801C9E50(grLib_801C9E40() + 1);
         }
     }
+#endif
     return item_gobj_var;
 }
 

@@ -26,6 +26,7 @@
 #include <baselib/memory.h>
 #include <baselib/psstructs.h>
 #include <sysdolphin/baselib/random.h>
+#include "platform/memory.h"
 #include <string.h>
 
 static inline s32 grZakoGenerator_GetSourceIndex(Item* ip)
@@ -47,7 +48,9 @@ grZakoGenerator_801CA394(grZakoGenerator_Spawn* spawn_descs, int count,
                          grZakoGenerator_SpawnFunc callback, f32 arg4)
 {
     grZakoGenerator_Config* config =
-        HSD_MemAlloc(sizeof(grZakoGenerator_Config));
+        HSD_MemAllocReloc(sizeof(grZakoGenerator_Config),
+                          MSL_RELOC_ZAKO_CONFIG, 1,
+                          sizeof(grZakoGenerator_Config), 0);
     if (config != NULL) {
         grZakoGenerator_Spawn* spawns =
             HSD_MemAlloc(count * sizeof(grZakoGenerator_Spawn));

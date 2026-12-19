@@ -40,7 +40,38 @@ SUPPORTED_CHARACTERS = (
     "clink",
 )
 STADIUM_ARCHIVES = ("GrPs1.dat", "GrPs2.dat", "GrPs3.dat", "GrPs4.dat")
-SUPPORTED_STAGES = ("grnla", "grnba", "griz", "grps", "grst", "grop", "grbb")
+VERSUS_ARCHIVES = (
+    "GrIz.dat",
+    "GrPs.dat",
+    "GrCs.dat",
+    "GrKg.dat",
+    "GrZe.dat",
+    "GrCn.dat",
+    "GrSt.dat",
+    "GrOt.dat",
+    "GrMc.dat",
+    "GrRc.dat",
+    "GrGd.dat",
+    "GrGb.dat",
+    "GrSh.dat",
+    "GrKr.dat",
+    "GrYt.dat",
+    "GrGr.dat",
+    "GrFs.dat",
+    "GrI1.dat",
+    "GrI2.dat",
+    "GrVe.dat",
+    "GrPu.dat",
+    "GrBb.dat",
+    "GrIm.dat",
+    "GrFz.dat",
+    "GrOp.dat",
+    "GrOy.dat",
+    "GrOk.dat",
+    "GrNBa.dat",
+    "GrNLa.dat",
+)
+SUPPORTED_STAGES = tuple(name[:-4].lower() for name in VERSUS_ARCHIVES)
 
 
 class DataError(RuntimeError):

@@ -278,7 +278,7 @@ static void write_stage(const MslCoreMatch* match, uint8_t* out)
     int i;
 
     if (match->config.stage_id == MSL_CORE_STAGE_FOUNTAIN_OF_DREAMS) {
-        for (i = 0; i < MSL_CORE_STAGE_GROUND_CAPACITY; ++i) {
+        for (i = 0; i < match->stage_ground_capacity; ++i) {
             const Ground* ground = &match->stage_ground[i];
             int side;
             if (!match->stage_ground_used[i] || ground->map_id != 4) {

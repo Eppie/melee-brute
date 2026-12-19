@@ -82,7 +82,7 @@ void pl_80037C60(Fighter_GObj* fgp, s32 prev2070_int)
     if ((attack_id != 0) && (attack_id != prev_union.x2073)) {
         if (attack_id >= StatsAttack_Count) {
             if (!fp->x221F_b4) {
-                acp->by_attack_hi[attack_id]++;
+                acp->extended_attacks[attack_id - StatsAttack_Count]++;
             }
         } else {
             ev.x2070_int = fp->x2070.x2070_int;

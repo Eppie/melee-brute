@@ -282,7 +282,7 @@ int msl_match_randall_position(const MslCoreMatch* match, float* x, float* y)
     // Read the collision vertices already published by grStory_801E33E0.
     // The actor origin is below the floor; touching its lazy JObj matrix here
     // could also advance the collision epoch. No binding or mutation is needed.
-    for (i = 0; i < MSL_CORE_STAGE_GROUND_CAPACITY; ++i) {
+    for (i = 0; i < match->stage_ground_capacity; ++i) {
         const Ground* ground = &match->stage_ground[i];
         if (!match->stage_ground_used[i] || ground->map_id != 2 ||
             ground->u.randall.jobj == NULL)
@@ -314,7 +314,7 @@ static void write_stage(const MslCoreMatch* match,
     int i;
 
     if (match->config.stage_id == MSL_CORE_STAGE_FOUNTAIN_OF_DREAMS) {
-        for (i = 0; i < MSL_CORE_STAGE_GROUND_CAPACITY; ++i) {
+        for (i = 0; i < match->stage_ground_capacity; ++i) {
             const Ground* ground = &match->stage_ground[i];
             int side;
             if (!match->stage_ground_used[i] || ground->map_id != 4) {
@@ -339,7 +339,7 @@ static void write_stage(const MslCoreMatch* match,
     } else if (match->config.stage_flags & MSL_STAGE_STADIUM_TRANSFORMATIONS) {
         // Recording/Stages/SendStadiumInfo.asm reads the controller's
         // phase and target terrain, including the warning before it rises.
-        for (i = 0; i < MSL_CORE_STAGE_GROUND_CAPACITY; ++i) {
+        for (i = 0; i < match->stage_ground_capacity; ++i) {
             const Ground* ground = &match->stage_ground[i];
             if (match->stage_ground_used[i] && ground->map_id == 2) {
                 output->stadium_phase = ground->u.stadium.xDC;
@@ -348,7 +348,7 @@ static void write_stage(const MslCoreMatch* match,
             }
         }
     } else if (match->config.stage_id == MSL_STAGE_DREAM_LAND_N64) {
-        for (i = 0; i < MSL_CORE_STAGE_GROUND_CAPACITY; ++i) {
+        for (i = 0; i < match->stage_ground_capacity; ++i) {
             const Ground* ground = &match->stage_ground[i];
             if (!match->stage_ground_used[i] || ground->map_id != 7) {
                 continue;

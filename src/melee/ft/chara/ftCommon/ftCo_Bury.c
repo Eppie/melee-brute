@@ -69,15 +69,15 @@ void ftCo_800C0874(Fighter_GObj* gobj, UNK_T arg1, ftCommon_BuryType arg2)
     }
 }
 
-void ftCo_800C08A0(Fighter_GObj* gobj, Fighter_GObj* arg1, DynamicsDesc* arg2,
+void ftCo_800C08A0(Fighter_GObj* gobj, Fighter_GObj* arg1, lbColl_80008D30_arg1* arg2,
                    ftCommon_BuryType arg3)
 {
     float f;
-    struct SmallerHitCapsule hit;
+    HitCapsule hit;
     int hurt_idx;
     FighterHurtCapsule* p_hurt;
     Fighter* fp = GET_FIGHTER(gobj);
-    f = ftColl_800765F0(fp, NULL, arg2->count);
+    f = ftColl_800765F0(fp, NULL, arg2->damage);
     hurt_idx = 0;
     switch (arg3) {
     case BuryType_Unk2:
@@ -92,8 +92,8 @@ void ftCo_800C08A0(Fighter_GObj* gobj, Fighter_GObj* arg1, DynamicsDesc* arg2,
     if (ftColl_80076640(fp, &f) != 0) {
         p_hurt = &fp->hurt_capsules[hurt_idx];
         ftColl_80076764(3, arg3, arg1, arg2, fp, p_hurt);
-        lbColl_80008D30((HitCapsule*) &hit, (lbColl_80008D30_arg1*) arg2);
-        ftColl_80078384(fp, p_hurt, (HitCapsule*) &hit);
+        lbColl_80008D30(&hit, arg2);
+        ftColl_80078384(fp, p_hurt, &hit);
     }
     pl_8003EC30(fp->player_id, fp->x221F_b4, arg3, f);
 }
@@ -166,33 +166,32 @@ void ftCo_800C0A98(Fighter_GObj* gobj)
 void ftCo_800C0B20(Fighter_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
-    DynamicsDesc* unk_anim;
+    lbColl_80008D30_arg1* hazard;
     if (fp->bury_timer_1 == 0) {
         CollData* coll = &fp->coll_data;
-        unk_anim = NULL;
+        hazard = NULL;
         if (fp->coll_data.env_flags & (Collide_FloorPush | Collide_FloorHug)) {
-            unk_anim = Ground_801C5700(coll->floor.index);
+            hazard = Ground_801C5700(coll->floor.index);
         }
         if (coll->env_flags & Collide_CeilingMask) {
-            unk_anim = Ground_801C5700(coll->ceiling.index);
+            hazard = Ground_801C5700(coll->ceiling.index);
         }
         if (coll->env_flags & Collide_RightWallMask) {
-            unk_anim = Ground_801C5700(coll->right_facing_wall.index);
+            hazard = Ground_801C5700(coll->right_facing_wall.index);
         }
         if (coll->env_flags & Collide_LeftWallMask) {
-            unk_anim = Ground_801C5700(coll->left_facing_wall.index);
+            hazard = Ground_801C5700(coll->left_facing_wall.index);
         }
-        if (unk_anim != NULL) {
+        if (hazard != NULL) {
             HitCapsule hit;
             Fighter* fp = GET_FIGHTER(gobj);
-            float f = ftColl_800765F0(fp, NULL, unk_anim->count);
+            float f = ftColl_800765F0(fp, NULL, hazard->damage);
             fp->bury_timer_1 = p_ftCommonData->bury_timer_unk1;
             if (ftColl_80076640(fp, &f)) {
                 FighterHurtCapsule* hurt = &fp->hurt_capsules[0];
-                ftColl_80076764(3, 1, 0, unk_anim, fp, hurt);
+                ftColl_80076764(3, 1, 0, hazard, fp, hurt);
 
-                /// @todo Eliminate cast
-                lbColl_80008D30(&hit, (lbColl_80008D30_arg1*) unk_anim);
+                lbColl_80008D30(&hit, hazard);
 
                 ftColl_80078384(fp, hurt, &hit);
             }

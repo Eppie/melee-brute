@@ -465,7 +465,9 @@ def test_supported_character_and_stage_enums() -> None:
         19,
         22,
     ]
-    assert [int(stage) for stage in msl.Stage] == [2, 3, 8, 24, 28, 31, 32]
+    assert [int(stage) for stage in msl.Stage] == [
+        *range(2, 21), *range(22, 26), *range(27, 33),
+    ]
 
 
 def test_envbatch_controller_step_and_arbitrary_restore(monkeypatch) -> None:

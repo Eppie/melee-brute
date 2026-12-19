@@ -175,6 +175,42 @@ enum {
     MSL_STAGE_POINTER_COUNT,
 };
 
+typedef struct _struct_grKg_803E188C_0x18 {
+    /* 0x00 */ s16 unk0;
+    /* 0x02 */ s16 unk2;
+    /* 0x04 */ HSD_JObj* unk4;
+    /* 0x08 */ f32 unk8;
+    /* 0x0C */ f32 unkC;
+    /* 0x10 */ f32 unk10;
+    /* 0x14 */ f32 unk14;
+} _struct_grKg_803E188C_0x18;
+
+typedef struct grVe_Data {
+    /* +0 */ S16Vec3 joints[5];
+    /* +1E */ u16 pad;
+    /* +20 */ struct grVe_Data_arwing {
+        /* +20 */ HSD_GObj* arwing_gobj[3];
+        int arwing_type[3];
+    } arwing;
+} grVe_Data;
+
+typedef struct grMc_CarEntry {
+    /* 0x00 */ f32 x0;
+    /* 0x04 */ f32 x4;
+    /* 0x08 */ f32 x8;
+    /* 0x0C */ f32 xC;
+    /* 0x10 */ f32 x10;
+    /* 0x14 */ Vec3 pos;
+    /* 0x20 */ u16 x20;
+    struct grMc_CarEntry_x22_flags {
+        u8 b0 : 1;
+        u8 b1 : 1;
+    } x22_flags;
+    /* 0x23 */ u8 x23;
+    /* 0x24 */ Item_GObj* x24;
+    /* 0x28 */ HSD_Generator* gen;
+} grMc_CarEntry;
+
 typedef struct MslGroundState {
     UnkStage6B0 params;
     u8* map_flags;
@@ -201,7 +237,46 @@ typedef struct MslGroundState {
     } zako_generator;
     /* refs/melee/src/melee/gr/grdatfiles.c:grDatFiles_8049EE10 */
     UnkArchiveStruct dat_files[4];
-    // Big Blue, grBigBlue_801E6364 and grBigBlue_801EB004.
+    int kraid_effect;
+    s32 onett_counter;
+    HSD_JObj* float_joints[42];
+    struct {
+        s32 timer;
+        s16 counter;
+        Vec3 anchors[4];
+        grZe_BubbleEntry* bubbles;
+    } zebes;
+    struct lb_80011A50_t* castle_wind;
+    f32 castle_wind_step;
+    u8 castle_gust;
+    struct {
+        u8 init;
+        u8 active;
+        u8 columns[0x20];
+    } greens;
+    _struct_grKg_803E188C_0x18 kongo_planks[15];
+    struct {
+        HSD_JObj* unk0;
+        HSD_JObj* unk4;
+    } kongo_joints;
+    HSD_GObj* icicle_rows[3];
+    u32 msl_grCn_804D69A4;
+    int msl_grCn_804D69A8;
+    bool msl_grCn_804D69AC;
+    int msl_grCn_804D69B0;
+    HSD_GObj* msl_arwing_gobjs[3];
+    int msl_arwing_types[3];
+    int msl_arwing_groups[3];
+    Vec3 msl_grCn_803E1FAC[5];
+    grVe_Data venom;
+    int msl_grVe_803E5380[3];
+    u32 msl_grVe_804D6A34;
+    s32 msl_grVe_804D6A38;
+    s32 msl_grVe_804D6A3C;
+    s32 msl_grVe_804D6A40;
+    s32 mute_city_order[30];
+    grMc_CarEntry mute_city_cars[30];
+    s32 mute_city_racing;
     HSD_JObj* big_blue_joints[30];
     u8 big_blue_ranks[30];
     Vec3 big_blue_deltas[12];

@@ -686,15 +686,16 @@ void ftCo_8009DD94(Fighter_GObj* gobj, bool arg1)
         jobj->scale.x = scale_x;
         HSD_JObjSetMtxDirty(jobj);
         dyn = fp->dynamic_bone_sets;
-        i = 0;
-        while (i < dynamics_num) {
+        for (i = 0; i < dynamics_num; i++, dyn++) {
+            // lb_8000FD48 leaves data null when the pose omits a cosmetic chain.
+            if (dyn->dyn_desc.data == NULL) {
+                continue;
+            }
             cur = dyn->dyn_desc.data->desc.lb_unk0.jobj;
             while (cur->child != NULL) {
                 cur = cur->child;
             }
             HSD_JObjSetupMatrix(cur);
-            i++;
-            dyn++;
         }
     }
 }

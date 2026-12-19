@@ -5,10 +5,10 @@ Start there for setup, match generation and Slippi export. The app fetches
 a tested revision of this branch and builds it locally. You need your own
 NTSC 1.02 disc image for game data.
 
-This fork adds Big Blue, replay recording hooks, checkpoint and search
+This fork adds the other 23 Versus stages, replay hooks, checkpoint and search
 improvements, and gameplay fixes to
 [mateo19182/melee-brute](https://github.com/mateo19182/melee-brute).
-The Big Blue stage and vehicle callbacks draw on
+The stage, vehicle and item callbacks draw on
 [doldecomp/melee](https://github.com/doldecomp/melee) as recorded in the
 [source ledger](src/upstream_delta_ledger.tsv). See the
 [contribution notes](CONTRIBUTING.md#source-and-documentation-ownership)
@@ -16,9 +16,49 @@ for attribution and the upstream licensing status.
 
 | Branch | Use |
 | --- | --- |
-| `tas` | All 26 fighters, the six tournament stages and Big Blue |
-| [`versus-stages`](https://github.com/Eppie/melee-brute/tree/versus-stages) | Experimental work across all 29 Versus stages, with known crashes |
+| `tas` | All 26 fighters and 29 Versus stages |
 | [`main`](https://github.com/Eppie/melee-brute/tree/main) | Upstream snapshot |
+
+## Reproduce the stage check
+
+Run the following from this branch on Linux with the
+[build dependencies](agent_docs/ENVIRONMENT.md) and your NTSC 1.02 image.
+
+```sh
+uv sync --dev
+make -j8 python-release
+make extract ISO=/path/to/SSBM.iso
+export MSL_CORE_LIBRARY="$PWD/build/melee_core/python-release/libmelee_core.so"
+ulimit -c 0
+.venv/bin/python -m tools.validation.versus_stages
+.venv/bin/python -m pytest -q tests/test_versus_stages.py
+```
+
+The [test](tools/validation/versus_stages.py) uses Fox and Marth, seed 671513
+and 28,680 steps of randomized controller input per stage. It compares two
+copies after every step, including checkpoints and restores. It returns
+a failing status if a stage crashes or the copies diverge. To select stages,
+append their external IDs to the command, for example `6 10 22`.
+
+## What the stage checks cover
+
+All 29 stages passed the copy and restore test. The [regression
+tests](tests/test_versus_stages.py) check specific interactions against
+recordings from NTSC 1.02, including Brinstar’s moving floor, Corneria’s
+lasers, Mute City’s cars and the switch on Peach’s Castle.
+
+Before integration, a Slippi Dolphin comparison used Fox and Marth on every stage
+with seeds 671513 and 478932, playback spawns, UCF Cardinals 1.0 disabled
+and Pokémon Stadium frozen. Each run started at frame -123 and lasted up
+to 2,400 input frames.
+Across 127,373 frames, both fighters’ positions, actions, damage, stocks,
+jumps, shield health, hitlag, facing, airborne and hurtbox states matched.
+Frame-start and first-port pre-input random seeds also matched. The 253,050
+item updates agreed on timing, identity, state, motion, damage, timer and
+owner. The comparison excluded the four item-specific bytes.
+
+These samples cover two seeds and one matchup. Other hazard sequences,
+character interactions and replay metadata still need separate checks.
 
 The instructions below describe the upstream projects. Use the app's
 [setup instructions](https://github.com/Eppie/melee-tas#try-slipstream)
@@ -43,9 +83,9 @@ engine. The simulator is written in C, built from the
 [SSBM Decompilation](https://github.com/doldecomp/melee) project's code, and
 has a Python API through `melee_sim` and NumPy.
 
-It supports the full playable roster and all six competitive stages, in singles
-and teams matches. Big Blue is also available as `Stage.BIG_BLUE` (24).
-Refresh older data with `make extract ISO=/path/to/SSBM.iso` for GrBb.dat.
+The TAS branch supports the full playable roster and all 29 Versus stages.
+Refresh older extractions with `make extract ISO=/path/to/SSBM.iso` to install
+the additional stage archives.
 
 Gameplay is intended to match Melee with Slippi's gameplay changes. The remaining
 known exception is offscreen magnifier damage: its 1% damage ticks can be off by

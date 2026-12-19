@@ -1100,8 +1100,13 @@ struct CommandInfo {
         }* u;
     };
     u32 loop_count; // 0x0C
-    union CmdUnion*
-        event_return[3]; // 0x10 - Array Size is purely made-up for now
+    // ColorOverlay shares this prefix with CommandInfo. Nested loops
+    // use its full command_returns stack.
+#ifdef MSL_CORE_NATIVE
+    union CmdUnion* event_return[6];
+#else
+    union CmdUnion* event_return[3];
+#endif
     u32 loop_count_dup;  // 0x14
     u32 unk_x18;         // 0x18
 };

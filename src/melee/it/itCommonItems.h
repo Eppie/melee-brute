@@ -447,7 +447,7 @@ typedef struct itWhispyApple_ItemVars {
 } itWhispyApple_ItemVars;
 
 typedef struct itWhispyAppleAttributes {
-    u8 x0[0x4];
+    s32* x0;
     s32 x4;
     s32 x8;
     u8 xC[0x8];
@@ -568,7 +568,7 @@ typedef struct itTincle_ItemVars {
 } itTincle_ItemVars;
 
 typedef struct itTincleAttributes {
-    /* 0x00 */ f32 x0;
+    /* 0x00 */ s32* x0;
     /* 0x04 */ s32 x4;
     /* 0x08 */ s32 x8;
     /* 0x0C */ f32 xC;

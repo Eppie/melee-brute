@@ -16,7 +16,10 @@
 // refs/melee/src/melee/ft/ftdevice.c::{ftCo_800C06C0,ftCo_800C06E8,
 //   ftCo_800C0764,ftCo_800C07F8}
 typedef struct MslFtDeviceState {
-    struct ftDeviceUnk3 entries[4];
+    // The labels at 80459A74 and 80459A8C are entries 1 and 3
+    // of 80459A68. The source registers through the base and dispatches
+    // through these labels, including the barrel and Brinstar acid.
+    struct ftDeviceUnk3 entries[1];
     struct ftDeviceUnk5 bury_entries[2];
     struct ftDeviceUnk3 collision_entry;
     struct ftDeviceUnk4 counts;

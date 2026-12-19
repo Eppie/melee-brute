@@ -12,6 +12,9 @@
 #include "gr/grrcruise.h"
 #include "gr/grvenom.h"
 #include "gr/ground.h"
+#include "it/itdrop.h"
+#include "it/itspawn.h"
+#include "it/items/itbox.h"
 
 #include "lb/lbaudio_ax.h"
 
@@ -34,70 +37,6 @@ bool un_803224DC(s32 spawn_id, f32 pos_x, f32 kb_mag)
     (void) pos_x;
     (void) kb_mag;
     return false;
-}
-
-// The CPU input pass probes every walked floor line against the moving and
-// hazard line classes of Rainbow Cruise, Corneria, Venom, Great
-// Bay, Hyrule Temple, Peach's Castle, and Inishie. Each source predicate
-// opens with an internal-stage-id gate and reports false everywhere else, so
-// on the supported stages these are source-equivalent constants. Abort if an
-// excluded stage ever reaches the hosted scheduler instead of guessing at
-// its joint tables.
-// refs/melee/src/melee/gr/{grcastle.c,grcorneria.c,grgreatbay.c,
-//     grinishie1.c,grrcruise.c,grvenom.c}
-static void msl_assert_supported_stage(InternalStageId id)
-{
-    if (stage_info.internal_stage_id == id) {
-        abort();
-    }
-}
-
-bool grCastle_801CDF54(Vec3* vec)
-{
-    (void) vec;
-    msl_assert_supported_stage(CASTLE);
-    return false;
-}
-
-bool grCorneria_801E2D90(enum_t line_id)
-{
-    (void) line_id;
-    msl_assert_supported_stage(CORNERIA);
-    return false;
-}
-
-bool grCorneria_801E2E50(int line_id)
-{
-    (void) line_id;
-    msl_assert_supported_stage(CORNERIA);
-    return false;
-}
-
-bool grGreatBay_801F66A4(void)
-{
-    msl_assert_supported_stage(GREATBAY);
-    return false;
-}
-
-bool grInishie1_801FCAAC(int line_id)
-{
-    (void) line_id;
-    msl_assert_supported_stage(INISHIE1);
-    return false;
-}
-
-bool grRCruise_80201988(s32 line_id)
-{
-    (void) line_id;
-    msl_assert_supported_stage(RCRUISE);
-    return false;
-}
-
-s32 grVenom_80206D10(s32 line_id)
-{
-    (void) line_id;
-    msl_assert_supported_stage(VENOM);
-    return 0;
 }
 
 // CPU escape-route waypoint table, indexed by internal stage id. The retail
@@ -130,10 +69,55 @@ void gm_8016B6E8(int player, int value)
 // mask at zero. Heiho therefore cannot spawn its optional food decoration.
 // refs/melee/src/melee/it/itspawn.c::it_8026D324
 // refs/melee/src/melee/it/items/itfoods.c::it_8028FAF4
-bool it_8026D324(int kind)
+// Kongo Jungle calls this only if the crate switch is on.
+Item_GObj* it_80286088(Item_GObj* parent_gobj)
+{
+    (void) parent_gobj;
+    return NULL;
+}
+
+bool it_8026D324(ItemKind kind)
 {
     (void) kind;
     return false;
+}
+
+bool it_8026D3CC(void)
+{
+    bool result = it_8026D324(It_Kind_Heart);
+
+    result |= it_8026D324(It_Kind_Tomato);
+    result |= it_8026D324(It_Kind_Foods);
+    return result;
+}
+
+// With the ambient item switch off, the pick table has no weight.
+// it_8026C75C returns -1 before drawing RNG, and it_8026F7C8 returns
+// NULL without changing either vector. Stage articles use a separate path.
+// refs/melee/src/melee/it/{itspawn.c,itdrop.c}
+bool it_8026F3D4(Item_GObj* owner, struct it_8026F3D4_arg1_t* table,
+                 s32 count, s32 flags)
+{
+    // The same empty item pick table applies to a Birdo egg.
+    (void) owner;
+    (void) table;
+    (void) count;
+    (void) flags;
+    return false;
+}
+
+Item_GObj* it_8026F7C8(Vec3* pos, Vec3* vel, bool chk)
+{
+    (void) pos;
+    (void) vel;
+    (void) chk;
+    return NULL;
+}
+
+void lbAudioAx_80024B58(int id, int volume)
+{
+    (void) id;
+    (void) volume;
 }
 
 int lbAudioAx_80023870(int sfx_id, int sfx_vol, int sfx_pan, int arg3)
@@ -281,16 +265,18 @@ bool lbAudioAx_800264E4(void* data)
     return -1;
 }
 
-void lbAudioAx_80024B58(int id, int volume)
-{
-    (void) id;
-    (void) volume;
-}
-
 int lbAudioAx_800236B8(int arg0)
 {
     return (void) arg0, 0;
 }
+bool lbAudioAx_80023710(int handle)
+{
+    (void) handle;
+    return false;
+}
+
+void lbAudioAx_80024D78(int mode) { (void) mode; }
+
 int lbAudioAx_800237A8(enum_t id, int volume, int pan)
 {
     (void) id;
@@ -316,6 +302,12 @@ int lbAudioAx_80024B94(int arg0, int arg1)
     (void) arg1;
     return 0;
 }
+void lbAudioAx_80024B1C(int id, int pan)
+{
+    (void) id;
+    (void) pan;
+}
+
 void lbAudioAx_80024DC4(int arg0)
 {
     (void) arg0;

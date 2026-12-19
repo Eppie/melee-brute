@@ -23,7 +23,14 @@ class VectorPoolTest(unittest.TestCase):
         digest = hashlib.sha256()
         with msl.EnvBatch(batch_size=2, length=128, num_players=4, action_format='raw') as env:
             # Explicit directions keep the captured workload independent of AUTO.
-            env.match_config_view[:] = fixture['config']
+            # The capture predates stadium_transformations and playback_spawn.
+            # Both occupy former padding and were disabled for this game.
+            config = fixture['config']
+            for name in config.dtype.names:
+                if name != '_pad0':
+                    env.match_config_view[name] = config[name]
+            env.match_config_view['stadium_transformations'] = 0
+            env.match_config_view['playback_spawn'] = 0
             env.reset_all()
             for frame, action in enumerate(fixture['inputs']):
                 env.current_action_frame[:] = action

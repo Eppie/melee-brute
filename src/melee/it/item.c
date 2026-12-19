@@ -581,7 +581,10 @@ void Item_80267978(HSD_GObj* gobj)
     } else if (item_data->kind < Pokemon_Tosakinto) {
         // Character items
         int idx = item_data->kind - It_Kind_Kuriboh;
-        item_data->xC4_article_data = it_804D6D38[idx];
+        // Slot 117 is shared between stage hazards in retail. Keep its
+        // script binding with the current stage instead of patching ItCo.
+        item_data->xC4_article_data = item_data->kind == Pokemon_Random
+            ? msl_core_item_state()->stage_hazard : it_804D6D38[idx];
         item_data->xB8_itemLogicTable = &it_803F3100[idx];
     } else if (item_data->kind < It_Kind_Old_Kuri) {
         // Pokemon

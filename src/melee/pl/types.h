@@ -66,7 +66,7 @@ struct plActionStats {
         struct {
             u32 total;
             u32 by_attack_lo[35];
-            u32 by_attack_hi[65];
+            u32 by_attack_rest[65];
             u32 thrown_item_count;
             u32 aerials_count;
             u32 specials_count;
@@ -80,15 +80,22 @@ struct plActionStats {
     /* +56C */ u32 x56C;
     /* +570 */ u32 x570;
     /* +574 */ u32 x574;
-    /* +578 */ u32 x578;
-    /* +57C */ u32 x57C;
-    /* +580 */ u32 x580;
-    /* +584 */ u32 x584;
-    /* +588 */ u32 x588;
-    /* +58C */ u32 x58C;
-    /* +590 */ u32 x590;
-    /* +594 */ u32 x594;
-    /* +598 */ u32 x598[8];
+    // pl_80037C60 and pl_800386D8 access 0x3E8 + attack ID * 4
+    // for IDs 100..115, including the Star Fox team taunt.
+    union {
+        u32 extended_attacks[16];
+        struct {
+            /* +578 */ u32 x578;
+            /* +57C */ u32 x57C;
+            /* +580 */ u32 x580;
+            /* +584 */ u32 x584;
+            /* +588 */ u32 x588;
+            /* +58C */ u32 x58C;
+            /* +590 */ u32 x590;
+            /* +594 */ u32 x594;
+            /* +598 */ u32 x598[8];
+        };
+    };
     /* +5B8 */ u8 x5B8[4];
     /* +5BC */ u8 x5BC_b0 : 1;
     /* +5BC */ u8 x5BC_b1 : 1;

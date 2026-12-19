@@ -15,6 +15,7 @@
 #include <melee/ft/chara/ftGameWatch/forward.h>
 #include <melee/gr/ground.h>
 #include <melee/it/it_3F14.h>
+#include <melee/it/items/it_2E6A.h>
 #include <melee/it/types.h>
 #ifndef MSL_CORE_WASM
 #include <sys/mman.h>
@@ -1215,6 +1216,50 @@ static void* translate_stage_params(MslNativeArchive* context,
         type = msl_dat_root_MslDatYoshisStoryParams;
     } else if (stage_info.internal_stage_id == OLDPUPUPU) {
         type = msl_dat_root_MslDatDreamLandParams;
+    } else if (stage_info.internal_stage_id == SHRINE) {
+        type = msl_dat_root_MslDatFloat;
+    } else if (stage_info.internal_stage_id == OLDYOSHI) {
+        type = msl_dat_root_MslDatOldYoshiParams;
+    } else if (stage_info.internal_stage_id == OLDKONGO) {
+        type = msl_dat_root_MslDatOldKongoParams;
+    } else if (stage_info.internal_stage_id == FOURSIDE) {
+        type = msl_dat_root_MslDatFoursideParams;
+    } else if (stage_info.internal_stage_id == KRAID) {
+        type = msl_dat_root_grKr_804D6A08_t;
+    } else if (stage_info.internal_stage_id == RCRUISE) {
+        type = msl_dat_root_MslDatRainbowParams;
+    } else if (stage_info.internal_stage_id == GARDEN) {
+        type = msl_dat_root_GardenParams;
+    } else if (stage_info.internal_stage_id == YORSTER) {
+        type = msl_dat_root_YorsterParams;
+    } else if (stage_info.internal_stage_id == ONETT) {
+        type = msl_dat_root_MslDatOnettParams;
+    } else if (stage_info.internal_stage_id == PURA) {
+        type = msl_dat_root_MslDatFloat;
+    } else if (stage_info.internal_stage_id == INISHIE1) {
+        type = msl_dat_root_grInishie1_stuff;
+    } else if (stage_info.internal_stage_id == ZEBES) {
+        type = msl_dat_root_grZe_YakumonoParam;
+    } else if (stage_info.internal_stage_id == CASTLE) {
+        type = msl_dat_root_grCastleParams;
+    } else if (stage_info.internal_stage_id == FLATZONE) {
+        type = msl_dat_root_MslDatFlatZoneParams;
+    } else if (stage_info.internal_stage_id == GREATBAY) {
+        type = msl_dat_root_grGb_StageAttr;
+    } else if (stage_info.internal_stage_id == INISHIE2) {
+        type = msl_dat_root_grInishie2_params;
+    } else if (stage_info.internal_stage_id == GREENS) {
+        type = msl_dat_root_MslDatGreenGreensParams;
+    } else if (stage_info.internal_stage_id == KONGO) {
+        type = msl_dat_root_MslDatKongoParams;
+    } else if (stage_info.internal_stage_id == ICEMTN) {
+        type = msl_dat_root_IceMountainParams;
+    } else if (stage_info.internal_stage_id == CORNERIA) {
+        type = msl_dat_root_grCorneria_YakumonoParam;
+    } else if (stage_info.internal_stage_id == VENOM) {
+        type = msl_dat_root_grVenom_YakumonoParam;
+    } else if (stage_info.internal_stage_id == MUTECITY) {
+        type = msl_dat_root_grMc_YakumonoParam;
     } else if (stage_info.internal_stage_id == BIGBLUE) {
         type = msl_dat_root_grBb_YakumonoParam;
     } else if (stage_info.internal_stage_id == LAST) {
@@ -1226,6 +1271,37 @@ static void* translate_stage_params(MslNativeArchive* context,
         abort();
     }
     return translate_target_count(context, offset, type, 1);
+}
+
+// Article.x4 is untyped in the common graph. Stage itemdata specifies
+// the item kind, which selects the concrete attributes used by its code.
+static const MslDatType* msl_stage_item_attrs(int kind)
+{
+    switch (kind) {
+    case It_Kind_Arwing_Laser:
+        return msl_dat_root_ArwingLaserAttr;
+    case It_Kind_Heiho:
+        return msl_dat_root_MslDatHeihoAttrs;
+    case It_Kind_Klap:
+        return msl_dat_root_MslDatKlapAttrs;
+    case It_Kind_GreatFox_Laser:
+        return msl_dat_root_itGreatFoxLaser_Attrs;
+    case It_Kind_Kyasarin:
+        return msl_dat_root_itKyasarinAttributes;
+    case It_Kind_Kyasarin_Egg:
+        return msl_dat_root_itKyasarinEggAttributes;
+    case It_Kind_Tincle:
+        return msl_dat_root_itTincleAttributes;
+    case It_Kind_Tools:
+        return msl_dat_root_itToolsAttributes;
+    case It_Kind_WhispyApple:
+    case It_Kind_WhispyHealApple:
+        return msl_dat_root_itWhispyAppleAttributes;
+    case It_Kind_Whitebea:
+        return msl_dat_root_itWhiteBeaAttributes;
+    default:
+        return NULL;
+    }
 }
 
 static void* translate_stage_item_public(MslNativeArchive* context,
@@ -1255,18 +1331,18 @@ static void* translate_stage_item_public(MslNativeArchive* context,
             context, entry_source, msl_dat_root_MslDatStageItemEntry, 1);
         article_source = raw_pointer(
             context, entry_source + STAGE_ITEM_ARTICLE_SOURCE_OFFSET);
-        if (result[i]->kind == It_Kind_Heiho && article_source != UINT32_MAX) {
+        const MslDatType* attrs = msl_stage_item_attrs(result[i]->kind);
+        if (attrs != NULL && article_source != UINT32_MAX) {
             uint32_t attrs_source = raw_pointer(
                 context,
                 article_source + ARTICLE_SPECIAL_ATTRS_SOURCE_OFFSET);
             if (result[i]->article == NULL || attrs_source == UINT32_MAX) {
                 fprintf(stderr,
-                        "native GrSt.dat Heiho article is incomplete\n");
+                        "native stage article %d is incomplete\n", result[i]->kind);
                 abort();
             }
             result[i]->article->x4_specialAttributes =
-                translate_target_count(context, attrs_source,
-                                       msl_dat_root_MslDatHeihoAttrs, 1);
+                translate_target_count(context, attrs_source, attrs, 1);
         }
         (void) STAGE_ITEM_KIND_SOURCE_OFFSET;
     }
@@ -1327,6 +1403,17 @@ static void* translate_item_public(MslNativeArchive* context,
     // Character articles are installed later by each fighter's OnLoad path.
     // refs/melee/src/melee/it/item.c::Item_80267978
     result->x8 = native_alloc(CHARACTER_ITEM_COUNT * sizeof(*result->x8));
+    // The final character article is the common collision object used by
+    // grMaterial. Fighters populate all other slots from their own archives.
+    target = raw_pointer(context, offset + 0x08);
+    if (target != UINT32_MAX) {
+        const int index = Pokemon_Random - It_Kind_Kuriboh;
+        uint32_t article = raw_pointer(context, target + index * 4);
+        if (article != UINT32_MAX) {
+            result->x8[index] = translate_target_count(
+                context, article, msl_dat_root_MslDatHazardArticle, 1);
+        }
+    }
     result->xC = native_alloc(POKEMON_ITEM_COUNT * sizeof(*result->xC));
     target = raw_pointer(context, offset + 0x10);
     if (target != UINT32_MAX) {
@@ -1935,6 +2022,50 @@ static void cache_public(MslNativeArchive* context, const char* symbol,
     memcpy(symbol_copy, symbol, length);
     context->publics[context->public_count++] =
         (MslNativePublic) { symbol_copy, address };
+}
+
+// Ground_801C0800 writes the stage scripts to ItCo's slot 117. Specialize
+// the 20-state table once per immutable archive, so two simultaneous maps
+// can never override each other's collision and attack commands.
+// refs/melee/src/melee/{gr/ground.c, it/items/it_2E6A.c}
+Article* msl_native_stage_hazard(HSD_Archive* archive)
+{
+    const char* symbol = "ALDYakuAll";
+    MslNativeArchive* context = archive_context(archive);
+    MslNativePublic* cached = find_public(context, symbol);
+    Article* article = NULL;
+    uint32_t offset;
+
+    if (cached != NULL) {
+        return cached->address;
+    }
+    require_dat_initialization("stage hazard article");
+    offset = raw_public_offset(archive, symbol);
+    if (offset != UINT32_MAX) {
+        enum { states = 20 };
+        Article* common = it_804D6D38[Pokemon_Random - It_Kind_Kuriboh];
+        size_t bytes = states * sizeof(ItemStateDesc);
+        int i;
+        if (common == NULL || common->xC_itemStates == NULL) {
+            fprintf(stderr, "missing ItCo stage hazard article\n");
+            abort();
+        }
+        article = native_alloc(sizeof(*article));
+        *article = *common;
+        article->x0_common_attr = &it_803F8C08;
+        article->xC_itemStates = native_alloc(bytes);
+        memcpy(article->xC_itemStates, common->xC_itemStates, bytes);
+        for (i = 1; i < states; ++i) {
+            uint32_t target = raw_pointer(context, offset + i * 4);
+            if (target == UINT32_MAX) {
+                break;
+            }
+            article->xC_itemStates->x0_itemStateDesc[i].xC_script =
+                translate_target(context, target, msl_dat_root_MslDatItemCommand);
+        }
+    }
+    cache_public(context, symbol, article);
+    return article;
 }
 
 void* msl_native_archive_get_public(HSD_Archive* archive, const char* symbol)

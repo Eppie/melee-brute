@@ -66,7 +66,14 @@
 #include <baselib/tobj.h>
 #include <baselib/wobj.h>
 
+#include "gr/grkraid.h"
+#include "gr/grgarden.h"
+#include "gr/gricemt.h"
+#include "gr/grcorneria.h"
+#include "gr/grvenom.h"
+#include "gr/grmutecity.h"
 #include "gr/grbigblue.h"
+#include "runtime/stage_params.h"
 
 typedef int* MslDatIntPointer;
 typedef struct MslDatItemThrowAttr {
@@ -134,8 +141,9 @@ typedef struct MslDatDreamLandParams {
     int xC;
     float values[9];
 } MslDatDreamLandParams;
+typedef Article MslDatHazardArticle;
+typedef union CmdUnion MslDatItemCommand;
 typedef S16Vec3 MslDatStageLink;
-
 typedef struct MslDatStageItemEntry {
     int kind;
     Article* article;
@@ -663,7 +671,38 @@ void* msl_native_dat_type_roots[] = {
     (MslDatFountainParams*) 0,
     (MslDatYoshisStoryParams*) 0,
     (MslDatDreamLandParams*) 0,
+    (MslDatOldYoshiParams*) 0,
+    (MslDatOldKongoParams*) 0,
+    (MslDatFoursideParams*) 0,
+    (grKr_804D6A08_t*) 0,
+    (MslDatRainbowParams*) 0,
+    (GardenParams*) 0,
+    (YorsterParams*) 0,
+    (MslDatOnettParams*) 0,
+    (MslDatHazardArticle*) 0,
+    (MslDatItemCommand*) 0,
     (MslDatStageLink*) 0,
+    (grInishie1_stuff*) 0,
+    (grZe_YakumonoParam*) 0,
+    (grCastleParams*) 0,
+    (ArwingLaserAttr*) 0,
+    (MslDatKlapAttrs*) 0,
+    (itGreatFoxLaser_Attrs*) 0,
+    (itKyasarinAttributes*) 0,
+    (itKyasarinEggAttributes*) 0,
+    (itTincleAttributes*) 0,
+    (itToolsAttributes*) 0,
+    (itWhispyAppleAttributes*) 0,
+    (itWhiteBeaAttributes*) 0,
+    (MslDatFlatZoneParams*) 0,
+    (grGb_StageAttr*) 0,
+    (grInishie2_params*) 0,
+    (MslDatGreenGreensParams*) 0,
+    (MslDatKongoParams*) 0,
+    (IceMountainParams*) 0,
+    (grCorneria_YakumonoParam*) 0,
+    (grVenom_YakumonoParam*) 0,
+    (grMc_YakumonoParam*) 0,
     (grBb_YakumonoParam*) 0,
     (MslDatStageItemEntry*) 0,
     (MslDatHeihoAttrs*) 0,
