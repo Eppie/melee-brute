@@ -1,5 +1,62 @@
 # Performance baseline
 
+## Single-match simulation and controller search (2026-12-13)
+
+AMD Ryzen 9 7950X, Linux x86-64 under WSL2. Single-match timings use CPU 8,
+51 repetitions, two human ports, four stocks, the opening countdown and the
+full game through a terminal result. Only `msl_core_match_step` is timed.
+Inputs are prepared before timing. A recording reuses the input tape and
+configuration from a showmatch. These workloads have different fighter,
+stage and collision costs.
+
+```sh
+make -j16 simulation-fast python-fast
+for seed in 12 910287; do
+  .venv/bin/python -B -m tools.performance.simulation --fast --cpu 8 --runs 51 \
+    --players KIRBY KIRBY --stage BATTLEFIELD --seed "$seed"
+done
+.venv/bin/python -B -m tools.performance.simulation --fast --cpu 8 --runs 51 \
+  --recording ../tas/showmatch/runs/stadium-water
+```
+
+| Controller stream | Frames per run | Median frames/s | Best frames/s |
+| --- | ---: | ---: | ---: |
+| Kirby mirror, Battlefield, random seed 12 | 6,931 | 510,814 | 514,923 |
+| Kirby mirror, Battlefield, random seed 910287 | 5,774 | 502,095 | 507,608 |
+| Falcon–Marth, changing Stadium, Water, seed 12 | 4,483 | 427,168 | 439,297 |
+
+The opt-in fast targets use Clang 20, ThinLTO, host instructions and a
+profile trained on 66 independent input streams. `make simulation-fast-profile`
+enables a separate instrumentation pass with `--fast --profile`. For the
+standard compiler, build `simulation-benchmark simulation-profile` and omit
+`--fast`. The GNU release and the separate Clang build each passed the
+524-replay suite over 4,844,177 frames. GNU remains the reference for locks.
+
+From `../tas/showmatch`, the following search exercises both ports, checkpoint
+imports, rollouts, observations, ranking, defense tests and final selection.
+The clock here excludes process startup, initial game-data load and export.
+
+```sh
+TAS_FAST=1 taskset -c 8 ./run --stage stadium --seed 12 --threads 1 --budget fast --playback raw
+TAS_FAST=1 taskset -c 0-30:2 ./run --stage stadium --seed 12 --threads 16 --budget fast --playback raw
+```
+
+| Build | Workers | Seconds | Frames/s | Lines/s |
+| --- | ---: | ---: | ---: | ---: |
+| GNU release | 1 | 142.97 | 278,711 | 4,000 |
+| Clang profile | 1 | 110.22 | 361,529 | 5,189 |
+| GNU release | 16 | 14.55 | 2,738,204 | 39,301 |
+| Clang profile | 16 | 11.68–12.24 | 3,255,819–3,410,554 | 46,731–48,952 |
+
+One line is a pair of controller streams ending at the stopping condition or
+the search horizon. Each run used 571,938 lines, 39,847,999 simulated frames
+and 1,070 batches. The input tapes matched byte for byte. Hashes across
+every candidate's pads, observations and stopping counts also matched the
+pre-optimization run on Stadium and on Fountain seed 20261224. These are
+individual wall-clock samples on a shared machine.
+
+## Batched replay workload
+
 Measured at `8cf34043` on 2026-09-21: AMD Ryzen 9 9950X3D, CPU 0 on the
 96 MiB V-cache CCD, Linux x86-64, GCC 13.3.0, performance governor.
 Use the root Makefile's strict native-release flags.

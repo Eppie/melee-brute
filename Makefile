@@ -238,12 +238,13 @@ NATIVE_SMOKE_SRCS += $(ROOT)/tests/melee_core/shared_write_audit.c
 endif
 PPC_SMOKE_OBJS := $(patsubst $(ROOT)/%.c,$(PPC_OBJ_DIR)/%.o,$(SMOKE_SRCS))
 NATIVE_SMOKE_OBJS := $(patsubst $(ROOT)/%.c,$(NATIVE_OBJ_DIR)/%.o,$(NATIVE_SMOKE_SRCS))
+NATIVE_SIMULATION_BENCH_OBJ := $(NATIVE_OBJ_DIR)/tests/melee_core/simulation_bench.o
 NATIVE_REPLAY_BENCH_OBJ := $(NATIVE_OBJ_DIR)/tests/melee_core/replay_bench.o
 NATIVE_RUNTIME_CENSUS_OBJ := $(NATIVE_OBJ_DIR)/tests/melee_core/runtime_census.o
 NATIVE_LARGE_BATCH_SMOKE_OBJ := $(NATIVE_OBJ_DIR)/tests/melee_core/large_batch_smoke.o
 NATIVE_FLAGS_STAMP := $(NATIVE_BUILD)/compile-flags.stamp
 NATIVE_COMPILE_OBJS := $(NATIVE_CORE_OBJS) $(NATIVE_MAIN_OBJ) $(NATIVE_SMOKE_OBJS) \
-	$(NATIVE_REPLAY_BENCH_OBJ) $(NATIVE_RUNTIME_CENSUS_OBJ) \
+	$(NATIVE_REPLAY_BENCH_OBJ) $(NATIVE_SIMULATION_BENCH_OBJ) $(NATIVE_RUNTIME_CENSUS_OBJ) \
 	$(NATIVE_LARGE_BATCH_SMOKE_OBJ)
 DEPS := $(PPC_OBJS:.o=.d) $(PPC_SMOKE_OBJS:.o=.d) \
 	$(NATIVE_COMPILE_OBJS:.o=.d) $(WASM_CORE_OBJS:.o=.d) \
@@ -364,6 +365,29 @@ RELEASE_PGO_FLAGS := -fprofile-use -fprofile-dir=$(RELEASE_PROFILE_COUNTS) \
 	-Wno-error=coverage-mismatch
 endif
 RELEASE_LINK_FLAGS += $(RELEASE_PGO_FLAGS)
+# Opt-in host-local Clang/ThinLTO build. Keep the certified GNU build,
+# the training executable and the uninstrumented targets in separate trees.
+FAST_ROOT ?= $(ROOT)/build/melee_core/fast
+FAST_CLANG ?= clang-20
+FAST_LLD ?= lld-20
+FAST_PROFDATA ?= llvm-profdata-20
+FAST_PROFILE := $(FAST_ROOT)/training.profdata
+FAST_TRAINER := $(FAST_ROOT)/train/native-release/simulation-bench
+FAST_MAKE_FLAGS = HOST_CC="$(FAST_CLANG)" HOST_GNU=0 FAST_ROOT="$(FAST_ROOT)" \
+	RELEASE_LTO=1 RELEASE_LTO_FLAGS=-flto=thin
+ifneq ($(MSL_FAST_PHASE),)
+RELEASE_OPT := -O3 $(RELEASE_ARCH_FLAGS) -mllvm -vp-counters-per-site=96 \
+	-Wno-error=incompatible-function-pointer-types -Wno-error=implicit-int \
+	-Wno-error=deprecated-non-prototype -Wno-error=incompatible-pointer-types
+ifeq ($(MSL_FAST_PHASE),train)
+RELEASE_PGO_FLAGS := -fprofile-generate
+else
+RELEASE_PGO_FLAGS := -fprofile-use=$(FAST_PROFILE)
+$(NATIVE_COMPILE_OBJS) $(PYTHON_CORE_OBJS): $(FAST_PROFILE)
+endif
+RELEASE_LINK_FLAGS := $(RELEASE_ARCH_FLAGS) -O3 -flto=thin -fuse-ld=$(FAST_LLD) \
+	-Wl,--thinlto-cache-dir=$(BUILD_ROOT)/cache -w $(RELEASE_PGO_FLAGS)
+endif
 NATIVE_RELEASE_CFLAGS := $(CFLAGS) $(RELEASE_OPT) -fno-pie -fomit-frame-pointer \
 	-fcf-protection=none -fno-asynchronous-unwind-tables -fno-unwind-tables \
 	$(HOSTED_LEGACY_CFLAGS) $(HOST_ARCH_FLAGS) $(FMA_FLAGS) \
@@ -384,9 +408,27 @@ LDLIBS := -lm
 # contraction indiscriminately in the hosted core.
 $(PPC_OBJ_DIR)/gameplay/MSL/trigf.o: CFLAGS += -O2 -ffp-contract=fast -fno-builtin-sinf -fno-builtin-cosf
 $(PPC_OBJ_DIR)/src/runtime/math.o: CFLAGS += -O2 -ffp-contract=fast -fno-builtin-sinf -fno-builtin-cosf
-$(NATIVE_OBJ_DIR)/gameplay/MSL/trigf.o: override NATIVE_CFLAGS += -O2 -ffp-contract=fast -fno-builtin-sinf -fno-builtin-cosf $(FMA_FLAGS)
+# Clang otherwise contracts the quadrant selection in trigf at a different
+# rounding boundary. Cross-unit specialization of the hosted math and JObj
+# routines also changes replay results. Keep explicit PPC intrinsics intact.
+NATIVE_TRIG_CONTRACT := fast
+ifneq ($(MSL_FAST_PHASE),)
+NATIVE_TRIG_CONTRACT := off
+$(NATIVE_OBJ_DIR)/src/runtime/math.o $(PYTHON_OBJ_DIR)/src/runtime/math.o \
+$(NATIVE_OBJ_DIR)/gameplay/sysdolphin/baselib/jobj.o \
+$(PYTHON_OBJ_DIR)/gameplay/sysdolphin/baselib/jobj.o: override NATIVE_CFLAGS += -fno-lto
+endif
+$(NATIVE_OBJ_DIR)/gameplay/MSL/trigf.o: override NATIVE_CFLAGS += -O2 -ffp-contract=$(NATIVE_TRIG_CONTRACT) -fno-builtin-sinf -fno-builtin-cosf $(FMA_FLAGS)
 $(NATIVE_OBJ_DIR)/src/runtime/math.o: override NATIVE_CFLAGS += -O2 -ffp-contract=fast -fno-builtin-sinf -fno-builtin-cosf $(FMA_FLAGS)
+ifneq ($(NATIVE_RELEASE_PROFILE),1)
+# Even a debug initialization decodes every supported animation and
+# landing rate. Keep that loop optimized and debuggable without changing
+# source arithmetic or the tuning of either release build.
+$(NATIVE_OBJ_DIR)/src/runtime/fighter_pose.o: NATIVE_CFLAGS += -Og $(RELEASE_MATH_FLAGS)
+$(NATIVE_OBJ_DIR)/src/runtime/fighter_pose.o: $(ROOT)/Makefile
+endif
 $(NATIVE_OBJ_DIR)/src/runtime/savestate.o: NATIVE_CPPFLAGS += -D_GNU_SOURCE
+$(NATIVE_SIMULATION_BENCH_OBJ): NATIVE_CPPFLAGS += -D_GNU_SOURCE
 $(PYTHON_OBJ_DIR)/src/runtime/savestate.o: PYTHON_CPPFLAGS += -D_GNU_SOURCE
 $(NATIVE_OBJ_DIR)/gameplay/sysdolphin/baselib/id.o: NATIVE_CPPFLAGS += -D_GNU_SOURCE
 $(PYTHON_OBJ_DIR)/gameplay/sysdolphin/baselib/id.o: PYTHON_CPPFLAGS += -D_GNU_SOURCE
@@ -399,17 +441,18 @@ ifeq ($(NATIVE_SUBSYSTEM_PROFILE),1)
 $(NATIVE_OBJ_DIR)/src/runtime/batch.o: NATIVE_CPPFLAGS += -DMSL_SUBSYSTEM_PROFILE
 $(NATIVE_OBJ_DIR)/src/runtime/scalar.o: NATIVE_CPPFLAGS += -DMSL_SUBSYSTEM_PROFILE
 $(NATIVE_OBJ_DIR)/src/runtime/subsystem_profile.o: NATIVE_CPPFLAGS += -DMSL_SUBSYSTEM_PROFILE
+$(NATIVE_OBJ_DIR)/src/runtime/fighter_pose.o: NATIVE_CPPFLAGS += -DMSL_SUBSYSTEM_PROFILE
 $(NATIVE_OBJ_DIR)/gameplay/melee/ft/fighter.o: NATIVE_CPPFLAGS += -DMSL_SUBSYSTEM_PROFILE
 $(NATIVE_OBJ_DIR)/gameplay/melee/ft/ftanim.o: NATIVE_CPPFLAGS += -DMSL_SUBSYSTEM_PROFILE
 $(NATIVE_OBJ_DIR)/gameplay/sysdolphin/baselib/gobj.o: NATIVE_CPPFLAGS += -DMSL_SUBSYSTEM_PROFILE
-$(NATIVE_REPLAY_BENCH_OBJ): NATIVE_CPPFLAGS += -DMSL_SUBSYSTEM_PROFILE
+$(NATIVE_REPLAY_BENCH_OBJ) $(NATIVE_SIMULATION_BENCH_OBJ): NATIVE_CPPFLAGS += -DMSL_SUBSYSTEM_PROFILE
 endif
 ifeq ($(NATIVE_CALLGRIND),1)
 $(NATIVE_REPLAY_BENCH_OBJ): NATIVE_CPPFLAGS += -DMSL_CORE_CALLGRIND
 endif
 $(WASM_OBJ_DIR)/gameplay/MSL/trigf.o: CFLAGS += -O2 -ffp-contract=fast -fno-builtin-sinf -fno-builtin-cosf
 $(WASM_OBJ_DIR)/src/runtime/math.o: CFLAGS += -O2 -ffp-contract=fast -fno-builtin-sinf -fno-builtin-cosf
-$(PYTHON_OBJ_DIR)/gameplay/MSL/trigf.o: override NATIVE_CFLAGS += -O2 -ffp-contract=fast -fno-builtin-sinf -fno-builtin-cosf $(FMA_FLAGS)
+$(PYTHON_OBJ_DIR)/gameplay/MSL/trigf.o: override NATIVE_CFLAGS += -O2 -ffp-contract=$(NATIVE_TRIG_CONTRACT) -fno-builtin-sinf -fno-builtin-cosf $(FMA_FLAGS)
 $(PYTHON_OBJ_DIR)/src/runtime/math.o: override NATIVE_CFLAGS += -O2 -ffp-contract=fast -fno-builtin-sinf -fno-builtin-cosf $(FMA_FLAGS)
 
 ifeq ($(NATIVE_RELEASE_PROFILE),1)
@@ -519,6 +562,44 @@ native-release-benchmark: native-release
 	@$(MAKE) --no-print-directory -f "$(ROOT)/Makefile" "$(NATIVE_RELEASE_REPLAY_BENCH)" \
 		NATIVE_BUILD="$(NATIVE_RELEASE_BUILD)" \
 		NATIVE_CFLAGS="$(NATIVE_RELEASE_CFLAGS)" NATIVE_RELEASE_PROFILE=1
+
+# The two executables use the same strict release flags. Keep cycle counters
+# out of the speed measurement and out of the normal Python simulator.
+.PHONY: simulation-benchmark simulation-profile
+simulation-benchmark simulation-profile: strict-release-flags
+	@$(MAKE) --no-print-directory -f "$(ROOT)/Makefile" \
+		NATIVE_BUILD="$(SIM_BUILD)" NATIVE_CFLAGS="$(NATIVE_RELEASE_CFLAGS)" \
+		NATIVE_RELEASE_PROFILE=1 NATIVE_SUBSYSTEM_PROFILE=$(SIM_COUNTERS) \
+		"$(SIM_BUILD)/simulation-bench"
+simulation-benchmark: SIM_BUILD=$(NATIVE_RELEASE_BUILD)
+simulation-benchmark: SIM_COUNTERS=0
+simulation-profile: SIM_BUILD=$(SUBSYSTEM_PROFILE_BUILD)
+simulation-profile: SIM_COUNTERS=1
+
+.PHONY: simulation-fast simulation-fast-profile native-fast python-fast fast-training
+# Reuse the profile while its training binary and input generator are unchanged.
+fast-training: data-check
+	@$(MAKE) --no-print-directory -f "$(ROOT)/Makefile" simulation-benchmark \
+		$(FAST_MAKE_FLAGS) MSL_FAST_PHASE=train BUILD_ROOT="$(FAST_ROOT)/train" \
+		MSL_REPLAY_ARITHMETIC=0 NATIVE_RELEASE_BUILD="$(FAST_ROOT)/train/native-release"
+	@set -e; if [ "$(FAST_PROFILE)" -nt "$(FAST_TRAINER)" ] && \
+		[ "$(FAST_PROFILE)" -nt "$(ROOT)/tools/performance/train_simulation.py" ] && \
+		[ "$(FAST_PROFILE)" -nt "$(ROOT)/tools/performance/simulation.py" ]; then exit 0; fi; \
+	echo "Training Clang on independent controller streams"; \
+	cd "$(ROOT)"; \
+	OPENBLAS_NUM_THREADS=1 "$(PY)" -B -m tools.performance.train_simulation > "$(FAST_ROOT)/training.bin"; \
+	LLVM_PROFILE_FILE="$(FAST_ROOT)/training.profraw" "$(FAST_TRAINER)" "$(DATA)" \
+		< "$(FAST_ROOT)/training.bin" > "$(FAST_ROOT)/training.log"; \
+	"$(FAST_PROFDATA)" merge -o "$(FAST_PROFILE).tmp" "$(FAST_ROOT)/training.profraw"; \
+	mv "$(FAST_PROFILE).tmp" "$(FAST_PROFILE)"
+
+simulation-fast: FAST_GOAL=simulation-benchmark
+simulation-fast-profile: FAST_GOAL=simulation-profile
+native-fast: FAST_GOAL=native-release
+python-fast: FAST_GOAL=python-release
+simulation-fast simulation-fast-profile native-fast python-fast: fast-training
+	@$(MAKE) --no-print-directory -f "$(ROOT)/Makefile" $(FAST_GOAL) \
+		$(FAST_MAKE_FLAGS) MSL_FAST_PHASE=use BUILD_ROOT="$(FAST_ROOT)"
 
 runtime-census: data-check $(NATIVE_RUNTIME_CENSUS)
 	@"$(NATIVE_RUNTIME_CENSUS)" "$(DATA)"
@@ -859,6 +940,7 @@ $(eval $(call link_native_smoke,$(NATIVE_BUILD)/fnmsubs-smoke,$(NATIVE_OBJ_DIR)/
 $(eval $(call link_native_smoke,$(NATIVE_BUILD)/pool-chaos-soak,$(NATIVE_OBJ_DIR)/tests/melee_core/pool_chaos_soak.o))
 $(eval $(call link_native_smoke,$(NATIVE_WASM_PARITY),$(NATIVE_OBJ_DIR)/tests/melee_core/wasm_parity.o))
 $(eval $(call link_native_smoke,$(NATIVE_LIFECYCLE_BENCH),$(NATIVE_OBJ_DIR)/tests/melee_core/lifecycle_bench.o))
+$(eval $(call link_native_smoke,$(NATIVE_BUILD)/simulation-bench,$(NATIVE_SIMULATION_BENCH_OBJ)))
 $(eval $(call link_native_smoke,$(NATIVE_REPLAY_BENCH),$(NATIVE_REPLAY_BENCH_OBJ)))
 
 $(NATIVE_RUNTIME_CENSUS): $(NATIVE_CORE_OBJS) $(NATIVE_RUNTIME_CENSUS_OBJ)
