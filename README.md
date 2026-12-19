@@ -1,3 +1,40 @@
+# Experimental Versus stages
+
+This branch contains work in progress on all 29 Versus stages. For showmatches
+use the [tas branch](https://github.com/Eppie/melee-brute/tree/tas) and the
+[Melee TAS app](https://github.com/Eppie/melee-tas). Both simulator branches
+start at `eb134ea7` and have different versions of Big Blue and the data loader.
+Use a separate checkout and extract fresh game data here.
+
+## Reproduce the stage check
+
+Run the following from this branch on Linux with the
+[build dependencies](agent_docs/ENVIRONMENT.md) and your NTSC 1.02 image.
+
+```sh
+uv sync --dev
+make -j8 python-release
+make extract ISO=/path/to/SSBM.iso
+ulimit -c 0
+.venv/bin/python -m tools.validation.versus_stages
+```
+
+The [test](tools/validation/versus_stages.py) uses Fox and Marth, seed 671513
+and 28,680 steps of randomized controller input per stage. It compares two
+copies after every step, including checkpoints and restores. It returns
+a failing status if a stage crashes or the copies diverge. To select stages,
+append their external IDs to the command, for example `6 10 22`.
+
+A clean build completed 27 of 29 stages. Brinstar (6) and Venom (22) crashed.
+Mute City (10) completed that run but crashed in earlier tests. Even a
+successful run still needs comparison with Dolphin for moving collision,
+hazards and random state. The prototype includes additional stage and item
+callbacks adapted from [doldecomp/melee](https://github.com/doldecomp/melee).
+The source inventory and upstream tests still need updating for these ports.
+See the [upstream contribution notes](CONTRIBUTING.md#source-and-documentation-ownership).
+
+---
+
 # melee-brute
 
 **Brute-force search for Melee: this fork adds exact take-back, a forced-win search in C and the `melee_brute` package to melee-sim-light. Start with [BRUTE.md](BRUTE.md).** Below is the simulator's own README.
@@ -16,7 +53,8 @@ engine. The simulator is written in C, built from the
 has a Python API through `melee_sim` and NumPy.
 
 It supports the full playable roster and all six competitive stages, in singles
-and teams matches.
+and teams matches. Big Blue is also available as `Stage.BIG_BLUE` (24).
+Refresh older data with `make extract ISO=/path/to/SSBM.iso` for GrBb.dat.
 
 Gameplay is intended to match Melee with Slippi's gameplay changes. The remaining
 known exception is offscreen magnifier damage: its 1% damage ticks can be off by
