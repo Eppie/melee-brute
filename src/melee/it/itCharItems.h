@@ -909,7 +909,9 @@ typedef struct itToolsAttributes {
     /* +04 */ f32 x4;
     /* +08 */ f32 x8;
     /* +0C */ s32 xC;
-    /* +10 */ itToolsMotionAttrs motions[1];
+    // grFlatzone_80217EF0 draws HSD_Randi(5). The native DAT reader
+    // needs the full array for the speed, gravity and spin of each tool.
+    /* +10 */ itToolsMotionAttrs motions[5];
 } itToolsAttributes;
 
 typedef struct itNessYoyo_ItemVars {
