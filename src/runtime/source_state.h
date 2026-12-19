@@ -201,6 +201,10 @@ typedef struct MslGroundState {
     } zako_generator;
     /* refs/melee/src/melee/gr/grdatfiles.c:grDatFiles_8049EE10 */
     UnkArchiveStruct dat_files[4];
+    // Big Blue, grBigBlue_801E6364 and grBigBlue_801EB004.
+    HSD_JObj* big_blue_joints[30];
+    u8 big_blue_ranks[30];
+    Vec3 big_blue_deltas[12];
 } MslGroundState;
 
 typedef struct MslSourceMatchState {

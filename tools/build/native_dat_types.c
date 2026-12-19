@@ -66,6 +66,8 @@
 #include <baselib/tobj.h>
 #include <baselib/wobj.h>
 
+#include "gr/grbigblue.h"
+
 typedef int* MslDatIntPointer;
 typedef struct MslDatItemThrowAttr {
     float velocity_mul;
@@ -132,6 +134,8 @@ typedef struct MslDatDreamLandParams {
     int xC;
     float values[9];
 } MslDatDreamLandParams;
+typedef S16Vec3 MslDatStageLink;
+
 typedef struct MslDatStageItemEntry {
     int kind;
     Article* article;
@@ -659,6 +663,8 @@ void* msl_native_dat_type_roots[] = {
     (MslDatFountainParams*) 0,
     (MslDatYoshisStoryParams*) 0,
     (MslDatDreamLandParams*) 0,
+    (MslDatStageLink*) 0,
+    (grBb_YakumonoParam*) 0,
     (MslDatStageItemEntry*) 0,
     (MslDatHeihoAttrs*) 0,
     (MslDatArticleList*) 0,

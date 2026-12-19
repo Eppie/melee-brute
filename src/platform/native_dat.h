@@ -106,6 +106,8 @@ extern const MslDatType* const msl_dat_root_MslDatPokemonStadiumParams;
 extern const MslDatType* const msl_dat_root_MslDatFountainParams;
 extern const MslDatType* const msl_dat_root_MslDatYoshisStoryParams;
 extern const MslDatType* const msl_dat_root_MslDatDreamLandParams;
+extern const MslDatType* const msl_dat_root_MslDatStageLink;
+extern const MslDatType* const msl_dat_root_grBb_YakumonoParam;
 extern const MslDatType* const msl_dat_root_MslDatStageItemEntry;
 extern const MslDatType* const msl_dat_root_MslDatHeihoAttrs;
 extern const MslDatType* const msl_dat_root_Fighter_WaitAnimData;

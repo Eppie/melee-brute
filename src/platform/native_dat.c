@@ -590,6 +590,16 @@ static void translate_stage_animation_tables(MslNativeArchive* context,
         abort();
     }
     for (i = 0; i < count; ++i) {
+        // Ground_801C2ED0 walks map.unk24 S16Vec3 entries at unk20.
+        // Odd-length tables end in two alignment bytes, so inferring their
+        // element count from the next DAT relocation would truncate them.
+        uint32_t map = maps + i * 0x34;
+        uint32_t links = raw_pointer(context, map + 0x20);
+        uint32_t length = read_be32(context->data + map + 0x24);
+        if (links != UINT32_MAX && length != 0) {
+            translate_target_count(context, links, msl_dat_root_MslDatStageLink,
+                                   length);
+        }
         for (kind = 0; kind < 3; ++kind) {
             uint32_t table = raw_pointer(context, maps + i * 0x34 +
                                                        4 + kind * 4);
@@ -1205,6 +1215,8 @@ static void* translate_stage_params(MslNativeArchive* context,
         type = msl_dat_root_MslDatYoshisStoryParams;
     } else if (stage_info.internal_stage_id == OLDPUPUPU) {
         type = msl_dat_root_MslDatDreamLandParams;
+    } else if (stage_info.internal_stage_id == BIGBLUE) {
+        type = msl_dat_root_grBb_YakumonoParam;
     } else if (stage_info.internal_stage_id == LAST) {
         type = msl_dat_root_MslDatFinalDestinationParams;
     } else {

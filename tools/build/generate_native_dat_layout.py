@@ -518,6 +518,8 @@ DAT_ROOT_NAMES = [
     "MslDatFountainParams",
     "MslDatYoshisStoryParams",
     "MslDatDreamLandParams",
+    "MslDatStageLink",
+    "grBb_YakumonoParam",
     "MslDatStageItemEntry",
     "MslDatHeihoAttrs",
     "Fighter_WaitAnimData",
