@@ -1424,7 +1424,9 @@ void grGreens_80216C20(Ground_GObj* gobj)
         for (j = 0; j < 6; j++) {
             struct grGreens_BlockVars* block = getBlock(gp, i, j);
 
-            if (block->x1_6) {
+            // GALE01 80216C20 tests bits 29 and 30 of the loaded byte.
+            // Join a settled block, or reconnect neighbors after removal.
+            if (block->x1_5) {
                 if (i > 0 && getBlock(gp, i - 1, j)->status == 3) {
                     mpLib_800581DC(block->x18, getBlock(gp, i - 1, j)->x18);
                 }
@@ -1437,10 +1439,10 @@ void grGreens_80216C20(Ground_GObj* gobj)
                 if (j < 5 && getBlock(gp, i, j + 1)->status == 3) {
                     mpLib_800581DC(block->x18, getBlock(gp, i, j + 1)->x18);
                 }
-                block->x1_6 = 0;
-            } else if (block->x1_7) {
+                block->x1_5 = 0;
+            } else if (block->x1_6) {
                 grGreens_802150C4(gobj, j, i);
-                block->x1_7 = 0;
+                block->x1_6 = 0;
             }
         }
     }
