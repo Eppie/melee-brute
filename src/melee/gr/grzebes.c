@@ -1,6 +1,7 @@
 #include "grzebes.h"
 
 #include <platform.h>
+#include <MetroTRK/intrinsics.h>
 
 #include "cm/camera.h"
 
@@ -454,7 +455,8 @@ void grZebes_801D881C(HSD_GObj* gobj)
                         } else if (col_left < 0) {
                             col_left = 0;
                         }
-                        col_x[col_left] = (f32) col_left * colWidth + left_x;
+                        col_x[col_left] =
+                            __fmadds((f32) col_left, colWidth, left_x);
                         if (top > col_heights[col_left]) {
                             col_heights[col_left] = top;
                         }
@@ -467,7 +469,8 @@ void grZebes_801D881C(HSD_GObj* gobj)
                         } else if (col_right < 0) {
                             col_right = 0;
                         }
-                        col_x[col_right] = (f32) col_right * colWidth + left_x;
+                        col_x[col_right] =
+                            __fmadds((f32) col_right, colWidth, left_x);
                         if (top > col_heights[col_right]) {
                             col_heights[col_right] = top;
                         }
@@ -1639,7 +1642,7 @@ s32 grZebes_801DB3CC(HSD_GObj* gobj)
                     if (left->x00_active != 0) {
                         f32 dy = left->x0C_y - cur->x0C_y;
                         f32 dx = left->x08_x - cur->x08_x;
-                        f32 dist = dx * dx + dy * dy;
+                        f32 dist = __fmadds(dx, dx, dy * dy);
                         if (dist > zero) {
                             dist = sqrtf(dist);
                         }
@@ -1653,8 +1656,8 @@ s32 grZebes_801DB3CC(HSD_GObj* gobj)
                                 if (push > max_force) {
                                     push = max_force;
                                 }
-                                fx = norm_x * push + zero;
-                                fy = norm_y * push + zero;
+                                fx = __fmadds(norm_x, push, zero);
+                                fy = __fmadds(norm_y, push, zero);
                             }
                         }
                         neighbor_count = 1;
@@ -1664,7 +1667,7 @@ s32 grZebes_801DB3CC(HSD_GObj* gobj)
                         if (right->x00_active != 0) {
                             f32 dy2 = right->x0C_y - cur->x0C_y;
                             f32 dx2 = right->x08_x - cur->x08_x;
-                            f32 dist2 = dx2 * dx2 + dy2 * dy2;
+                            f32 dist2 = __fmadds(dx2, dx2, dy2 * dy2);
                             if (dist2 > zero) {
                                 dist2 = sqrtf(dist2);
                             }
@@ -1678,8 +1681,8 @@ s32 grZebes_801DB3CC(HSD_GObj* gobj)
                                     if (push2 > max_force2) {
                                         push2 = max_force2;
                                     }
-                                    fx += norm_x2 * push2;
-                                    fy += norm_y2 * push2;
+                                    fx = __fmadds(norm_x2, push2, fx);
+                                    fy = __fmadds(norm_y2, push2, fy);
                                 }
                             }
                             neighbor_count += 1;
@@ -1709,7 +1712,7 @@ s32 grZebes_801DB3CC(HSD_GObj* gobj)
                         if (eb->x00_active != 0) {
                             f32 dy = eb->x0C_y - ea->x0C_y;
                             f32 dx = eb->x08_x - ea->x08_x;
-                            f32 dist_sq = dx * dx + dy * dy;
+                            f32 dist_sq = __fmadds(dx, dx, dy * dy);
                             f32 dist;
                             if (dist_sq > 0.0f) {
                                 dist = sqrtf(dist_sq);
@@ -2121,8 +2124,9 @@ void grZebes_801DC408(Ground_GObj* gobj)
                 f32 rscale = HSD_Randf();
                 f32 ry = HSD_Randf();
 
-                grZebes_801DAE70(first_free, 1, x_range * HSD_Randf() + x_base,
-                                 y_range * ry + y_min,
+                grZebes_801DAE70(first_free, 1,
+                                 __fmadds(x_range, HSD_Randf(), x_base),
+                                 __fmadds(y_range, ry, y_min),
                                  (f32) (0.5 * (f64) rscale + 1.0));
                 grZe_8049F170[first_free].x18_size = 0.001f;
                 Ground_801C53EC(0x61A83);
@@ -2162,8 +2166,8 @@ void grZebes_801DC744(s32 arg0, u8 arg1)
         f32 y_step = (base[3].y - y_start) / 6.0f;
 
         for (i = 0; i < 7; i++) {
-            grZebes_801DAE70(i, arg1, x_step * (f32) i + x_start,
-                             y_step * (f32) i + y_start, scales[i]);
+            grZebes_801DAE70(i, arg1, __fmadds(x_step, (f32) i, x_start),
+                             __fmadds(y_step, (f32) i, y_start), scales[i]);
         }
     }
 

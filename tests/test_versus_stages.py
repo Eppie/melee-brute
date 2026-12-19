@@ -126,3 +126,8 @@ def test_rainbow_cruise_scrolling_during_countdown():
 def test_mute_city_moving_track_height():
     fox, _ = _fox_marth_trace(msl.Stage.MUTE_CITY, 509)
     assert fox["pos_y"] == np.float32(0.3561885952949524)
+
+
+def test_brinstar_landing_on_the_bubble_floor():
+    fox, _ = _fox_marth_trace(msl.Stage.BRINSTAR, 467)
+    assert fox["pos_y"] == np.float32(2.682157516479492)
