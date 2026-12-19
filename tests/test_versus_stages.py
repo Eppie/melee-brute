@@ -139,3 +139,10 @@ def test_green_greens_full_column_excludes_its_side_from_block_drops():
     _, marth = _fox_marth_trace(msl.Stage.GREEN_GREENS, 2131, seed=478932)
     assert marth["pos_y"] == np.float32(34.6992073059082)
     assert marth["hitlag"] == 5
+
+
+def test_jungle_japes_shared_particle_rng_affects_klaptrap():
+    # Common generators in the stage animation consume random draws
+    # before the next Klaptrap spawn. Fox is caught on frame 1944.
+    fox, _ = _fox_marth_trace(msl.Stage.JUNGLE_JAPES, 1944)
+    assert (fox["percent"], fox["hitlag"], fox["action_id"]) == (48, 13, 89)
