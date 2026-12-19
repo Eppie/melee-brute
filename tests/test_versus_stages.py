@@ -110,3 +110,19 @@ def test_great_bay_tingle_platform_follows_the_balloon():
 def test_great_bay_floating_platform_rounds_once():
     fox, _ = _fox_marth_trace(msl.Stage.GREAT_BAY, 99)
     assert fox["pos_y"] == np.float32(2.6367592811584473)
+
+
+def test_kongo_jungle_platform_sway():
+    _, marth = _fox_marth_trace(msl.Stage.KONGO_JUNGLE, 0)
+    assert marth["pos_y"] == np.float32(24.57015037536621)
+
+
+def test_rainbow_cruise_scrolling_during_countdown():
+    fox, marth = _fox_marth_trace(msl.Stage.RAINBOW_CRUISE, -66)
+    assert fox["pos_y"] == np.float32(46.76476287841797)
+    assert marth["pos_y"] == np.float32(59.971412658691406)
+
+
+def test_mute_city_moving_track_height():
+    fox, _ = _fox_marth_trace(msl.Stage.MUTE_CITY, 509)
+    assert fox["pos_y"] == np.float32(0.3561885952949524)

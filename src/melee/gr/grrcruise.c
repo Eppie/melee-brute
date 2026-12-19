@@ -1,5 +1,7 @@
 #include "grrcruise.h"
 
+#include <MetroTRK/intrinsics.h>
+
 #include "grzakogenerator.h"
 #include "placeholder.h"
 
@@ -408,8 +410,8 @@ static inline void grRCruise_801FFADC_inline(HSD_GObj* gobj, Vec3* sp64)
     lb_8000B1CC(cam_jobj, NULL, &sp18);
     lb_8000B1CC(int_jobj, NULL, &sp24);
     lbVector_Diff(&sp24, &sp18, &diff);
-    sp64->x = -(diff.x * (sp18.z / diff.z) - sp18.x);
-    sp64->y = -(diff.y * (sp18.z / diff.z) - sp18.y);
+    sp64->x = __fnmsubs(diff.x, sp18.z / diff.z, sp18.x);
+    sp64->y = __fnmsubs(diff.y, sp18.z / diff.z, sp18.y);
     sp64->z = 0.0f;
     lbVector_Sub(sp64, &cam_offset2);
     sp64->y += 10.0f;
@@ -652,12 +654,14 @@ void grRCruise_80200578(Ground* gp_arg, s32 joint_id, CollData* cd, s32 arg3,
     lb_8000B1CC(jobj, NULL, &pos);
     dx = pos.x - cd->cur_pos.x;
     dy = pos.y - cd->cur_pos.y;
-    dist = sqrtf(dy * dy + dx * dx);
+    dist = sqrtf(__fmadds(dy, dy, dx * dx));
     if (dist > 4.0f) {
         if (pos.x < cd->cur_pos.x) {
-            gp->gv.rcruise.x24 += dist * (arg3 / 1000.0f);
+            gp->gv.rcruise.x24 =
+                __fmadds(dist, arg3 / 1000.0f, gp->gv.rcruise.x24);
         } else {
-            gp->gv.rcruise.x28 += dist * (arg3 / 1000.0f);
+            gp->gv.rcruise.x28 =
+                __fmadds(dist, arg3 / 1000.0f, gp->gv.rcruise.x28);
         }
     }
     gp->gv.rcruise.x34++;
@@ -669,7 +673,7 @@ void grRCruise_8020071C(Ground_GObj* gobj)
     HSD_JObj* jobj = Ground_801C3FA4(gobj, 8);
     HSD_JObj* jobj5 = Ground_801C3FA4(Ground_801C2BA4(5), 8);
     f32 abs_rot = ABS(gp->gv.rcruise.x18);
-    f32 wrapped = abs_rot - (360.0f * (s32) (abs_rot / 360.0f));
+    f32 wrapped = __fnmsubs(360.0f, (s32) (abs_rot / 360.0f), abs_rot);
 
     switch (gp->gv.rcruise.x2C) {
     case 0:
@@ -710,7 +714,8 @@ void grRCruise_8020071C(Ground_GObj* gobj)
             }
         } else {
             gp->gv.rcruise.x38--;
-            gp->gv.rcruise.x20 += 0.008f * -gp->gv.rcruise.x1C;
+            gp->gv.rcruise.x20 = __fmadds(
+                0.008f, -gp->gv.rcruise.x1C, gp->gv.rcruise.x20);
             if ((gp->gv.rcruise.x20 < 0.0f ? -gp->gv.rcruise.x20
                                            : gp->gv.rcruise.x20) <= 0.008f)
             {

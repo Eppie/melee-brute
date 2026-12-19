@@ -1,5 +1,7 @@
 #include "gr/grkongo.h"
 
+#include <MetroTRK/intrinsics.h>
+
 #include "grkongo.static.h"
 
 #include "grmaterial.h"
@@ -890,9 +892,9 @@ static inline void rad_compare_c(f32 a, f32 b, f32 d, f32* ret)
 {
     f32 c = deg_to_rad * b;
     if (a > c) {
-        *ret += d * (a - c);
+        *ret = __fmadds(d, a - c, *ret);
     } else if (a < -c) {
-        *ret += d * (a + c);
+        *ret = __fmadds(d, a + c, *ret);
     }
 }
 

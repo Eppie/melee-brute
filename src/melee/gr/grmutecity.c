@@ -1,6 +1,8 @@
 // Stage and vehicle state follow melee 2f8eab8.
 #include "grmutecity.h"
 
+#include <MetroTRK/intrinsics.h>
+
 #include "types.h"
 
 #include <platform.h>
@@ -1062,10 +1064,11 @@ void grMuteCity_801F0D20(Ground_GObj* gobj)
         angle = atan2f(sp1C.y - sp28.y, sp1C.x - sp28.x);
         angle_back = (3.1415927f + angle) - 0.2617994f;
         angle_fwd = 0.2617994f + angle;
-        mpLineSetPos(0x31, (10.0f * cosf(angle_back)) + sp28.x,
-                     (10.0f * sinf(angle_back)) + sp28.y, sp28.x, sp28.y);
-        mpLineSetPos(0x35, sp1C.x, sp1C.y, (10.0f * cosf(angle_fwd)) + sp1C.x,
-                     (10.0f * sinf(angle_fwd)) + sp1C.y);
+        mpLineSetPos(0x31, __fmadds(10.0f, cosf(angle_back), sp28.x),
+                     __fmadds(10.0f, sinf(angle_back), sp28.y), sp28.x, sp28.y);
+        mpLineSetPos(0x35, sp1C.x, sp1C.y,
+                     __fmadds(10.0f, cosf(angle_fwd), sp1C.x),
+                     __fmadds(10.0f, sinf(angle_fwd), sp1C.y));
     } else {
         mpLineSetPos(0x31, sp28.x - 5.0f, sp28.y, sp28.x, sp28.y);
         mpLineSetPos(0x35, sp1C.x, sp1C.y, 5.0f + sp1C.x, sp1C.y);
@@ -1074,8 +1077,10 @@ void grMuteCity_801F0D20(Ground_GObj* gobj)
     gp->gv.mutecity.xE4 = sp28;
     gp->gv.mutecity.xF0 = sp1C;
     lbVector_Diff(&sp1C, &sp28, &sp10);
-    mpLineSetPos(0x33, sp28.x + (0.35f * sp10.x), sp28.y + (0.35f * sp10.y),
-                 sp28.x + (0.65f * sp10.x), sp28.y + (0.65f * sp10.y));
+    mpLineSetPos(0x33, __fmadds(0.35f, sp10.x, sp28.x),
+                 __fmadds(0.35f, sp10.y, sp28.y),
+                 __fmadds(0.65f, sp10.x, sp28.x),
+                 __fmadds(0.65f, sp10.y, sp28.y));
     mpLib_80055E24(4);
     mpLib_8005667C(4);
 }
