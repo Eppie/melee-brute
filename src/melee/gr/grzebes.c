@@ -51,7 +51,7 @@
 /* 1D9F7C */ static bool grZebes_801D9F7C(Ground_GObj* arg);
 /* 1DA0C0 */ static void grZebes_801DA0C0(Ground_GObj* arg);
 /* 1DA3E8 */ static void grZebes_801DA3E8(void);
-/* 1DA528 */ static s32 grZebes_801DA528(HSD_GObj*, void*, s32, s32);
+/* 1DA528 */ static s32 grZebes_801DA528(HSD_GObj*, grZe_AcidState*, s32, s32);
 /* 1DA9D8 */ static void fn_801DA9D8(Item_GObj* arg0, Ground* gp, Vec3* pos,
                                      HSD_GObj* fobj, f32 slope);
 /* 1DA9F0 */ static void fn_801DA9F0(Item_GObj* arg0, Ground* gp, Vec3* pos,
@@ -582,7 +582,7 @@ void grZebes_801D925C(HSD_GObj* gobj)
 {
     HSD_JObj* jobj;
     Ground* gp = GET_GROUND(gobj);
-    s32 result = grZebes_801DA528(gobj, &gp->gv.zebes4, 1, 2);
+    s32 result = grZebes_801DA528(gobj, &gp->gv.zebes4.acid, 1, 2);
 
     if (gp->gv.zebes4.xE8 != result) {
         gp->gv.zebes4.xE8 = result;
@@ -1150,9 +1150,8 @@ void grZebes_801DA4FC(Ground_GObj* gobj)
     Ground_801C4A08(gobj);
 }
 
-s32 grZebes_801DA528(HSD_GObj* arg0, void* arg1, s32 arg2, s32 arg3)
+s32 grZebes_801DA528(HSD_GObj* arg0, grZe_AcidState* st, s32 arg2, s32 arg3)
 {
-    grZe_AcidState* st = (grZe_AcidState*) arg1;
     f32 f0, f1;
 
     if (st->x00_state != st->x01_next) {
@@ -1276,15 +1275,17 @@ s32 grZebes_801DA528(HSD_GObj* arg0, void* arg1, s32 arg2, s32 arg3)
 void fn_801DA9D8(Item_GObj* arg0, Ground* gp, Vec3* pos, HSD_GObj* fobj,
                  f32 slope)
 {
-    gp->gv.zebes.xC.z += slope;
-    gp->gv.zebes.xC.y = pos->x;
+    grZe_AcidState* st = &gp->gv.zebes5.acid;
+    st->x10_damage += slope;
+    st->x0C_velocity = pos->x;
 }
 
 void fn_801DA9F0(Item_GObj* arg0, Ground* gp, Vec3* pos, HSD_GObj* fobj,
                  f32 slope)
 {
-    gp->gv.zebes.xC.y += slope;
-    gp->gv.zebes.xC.x = pos->x;
+    grZe_AcidState* st = &gp->gv.zebes4.acid;
+    st->x10_damage += slope;
+    st->x0C_velocity = pos->x;
 }
 
 s32 grZebes_801DAA08(void)

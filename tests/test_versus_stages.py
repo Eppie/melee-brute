@@ -63,3 +63,11 @@ def test_mute_city_track_hit_uses_the_contact_damage():
     # seven frames of hitlag.
     fox, _ = _fox_marth_trace(msl.Stage.MUTE_CITY, 82)
     assert (fox["action_id"], fox["percent"], fox["hitlag"]) == (90, 8, 7)
+
+
+def test_brinstar_breakable_support_transfers_the_hit_to_the_platform():
+    # A hit on the left support moves the platform. Marth has already
+    # taken 7% from the acid on frame 1039 in this Dolphin recording.
+    _, marth = _fox_marth_trace(msl.Stage.BRINSTAR, 1489)
+    assert marth["percent"] == 7
+    assert marth["pos_x"] == np.float32(-61.82790756225586)
