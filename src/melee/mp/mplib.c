@@ -912,6 +912,114 @@ void mpPruneEmptyLines(MapCollData* coll_data)
     }
 }
 
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+#include <immintrin.h>
+
+// Include *all* lines of the currently linked joints, even disabled
+// lines. Only a negative result may bypass the source collision checks.
+static bool msl_mp_pack_bounds(int kind, int* n, int first, int count)
+{
+    if (count > 8 - *n) return false;
+    MslMpLineBounds* bounds = &MSL_MP_LIB.bounds[kind];
+    for (int i = 0; i < count; ++i) {
+        MapLine* line = groundCollLine[first + i].x0;
+        CollVtx* v0 = &groundCollVtx[line->v0_idx];
+        CollVtx* v1 = &groundCollVtx[line->v1_idx];
+        Vec2 a = v0->pos;
+        Vec2 b = v1->pos;
+        // mpRemap2d only adds signed zeros for stationary, nondegenerate
+        // bases. The squared length uses float differences as in source.
+        double dx = b.x - a.x;
+        double dy = b.y - a.y;
+        double len2 = dx * dx + dy * dy;
+        if (v0->x10 != a.x || v0->x14 != a.y ||
+            v1->x10 != b.x || v1->x14 != b.y ||
+            !(len2 > 0.0001) || !isfinite(len2)) return false;
+        int j = (*n)++;
+        if (kind == 0) {
+            if (!(a.x < b.x && a.y == b.y)) return false;
+            MSL_MP_LIB.floor_ids[j] = first + i;
+        }
+        bounds->left[j] = a.x < b.x ? a.x : b.x;
+        bounds->right[j] = a.x > b.x ? a.x : b.x;
+        bounds->bottom[j] = a.y < b.y ? a.y : b.y;
+        bounds->top[j] = a.y > b.y ? a.y : b.y;
+    }
+    return true;
+}
+
+static bool msl_mp_pack_stage(void)
+{
+    int n[4] = { 0 };
+    if (!mpLib_804D64B4 || mpLib_804D64B4->joint_count > 32) {
+        return false;
+    }
+    for (CollJoint* j = jointListStart; j; j = j->next) {
+        MapJoint* m = j->inner;
+        if (m->dynamic_count ||
+            !msl_mp_pack_bounds(0, n, m->floor_start, m->floor_count) ||
+            !msl_mp_pack_bounds(1, n + 1, m->ceiling_start, m->ceiling_count) ||
+            !msl_mp_pack_bounds(2, n + 2, m->right_wall_start, m->right_wall_count) ||
+            !msl_mp_pack_bounds(3, n + 3, m->left_wall_start, m->left_wall_count))
+            return false;
+    }
+    for (int k = 0; k < 4; ++k) {
+        MslMpLineBounds* b = &MSL_MP_LIB.bounds[k];
+        for (int i = n[k]; i < 8; ++i) {
+            b->left[i] = b->bottom[i] = F32_MAX;
+            b->right[i] = b->top[i] = -F32_MAX;
+        }
+    }
+    return true;
+}
+
+static inline bool msl_mp_use_bounds(void)
+{
+    if (MSL_MP_LIB.fixed_bounds == 0 && !MSL_MP_LIB.moving_joints) {
+        MSL_MP_LIB.fixed_bounds = msl_mp_pack_stage() ? 1 : -1;
+    }
+    return MSL_MP_LIB.fixed_bounds > 0;
+}
+
+static inline __m256 msl_mp_x_mask(MslMpLineBounds* b, float left, float right)
+{
+    return _mm256_and_ps(
+        _mm256_cmp_ps(_mm256_loadu_ps(b->right), _mm256_set1_ps(left), _CMP_NLT_UQ),
+        _mm256_cmp_ps(_mm256_loadu_ps(b->left), _mm256_set1_ps(right), _CMP_NGT_UQ));
+}
+
+// mpLineIntersectionH's directed x and y rejections. Use the same rounded
+// subtraction. Both endpoints of each floor have the same height.
+static inline unsigned msl_mp_floor_mask(float ax, float ay, float bx, float by)
+{
+    MslMpLineBounds* b = &MSL_MP_LIB.bounds[0];
+    __m256 y = _mm256_loadu_ps(b->top);
+    __m256 y0 = _mm256_sub_ps(_mm256_set1_ps(ay), y);
+    __m256 y1 = _mm256_sub_ps(_mm256_set1_ps(by), y);
+    __m256 may = _mm256_and_ps(
+        _mm256_cmp_ps(y0, _mm256_set1_ps(-0.0001F), _CMP_NLT_UQ),
+        _mm256_cmp_ps(y1, _mm256_set1_ps(0.0001F), _CMP_NGT_UQ));
+    __m256 x = msl_mp_x_mask(b, ax < bx ? ax : bx, ax < bx ? bx : ax);
+    return _mm256_movemask_ps(_mm256_and_ps(x, may));
+}
+
+// Both sweeps in mpColl_8004A908_Floor end at the same ECB point.
+// They have no callback and discard any hit on the current floor.
+bool msl_mp_other_floor_possible(float ax, float ay, float ay2,
+                                 float bx, float by, int current)
+{
+    if (!didCheckBounding || !msl_mp_use_bounds()) return true;
+    float upper = ay > ay2 ? ay : ay2;
+    if (upper < by) return false;
+    unsigned mask = msl_mp_floor_mask(ax, upper, bx, by);
+    if (!mask) return false;
+    __m128i ids = _mm_loadu_si128((__m128i*) MSL_MP_LIB.floor_ids);
+    __m128i skip = _mm_cmpeq_epi16(ids, _mm_set1_epi16(current));
+    mask &= ~_mm_movemask_epi8(_mm_packs_epi16(skip, skip));
+    return mask != 0;
+}
+#endif
+
 void mpLibLoad(MapCollData* coll_data)
 {
     float f0;
@@ -1099,6 +1207,10 @@ void mpLibLoad(MapCollData* coll_data)
         i++;
     }
     mpLib_804D64B4 = coll_data;
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+    MSL_MP_LIB.fixed_bounds = 0;
+    MSL_MP_LIB.moving_joints = 0;
+#endif
     if (coll_data != NULL) {
         mpIsland_8005A728();
     } else {
@@ -1165,10 +1277,11 @@ static void mpRemap2d(float* x_out, float* y_out, float ax0, float ay0,
     if (ABS(dist2) > 0.0001) {
 #ifdef MSL_CORE_HOSTED
         // Stationary nondegenerate lines have zero endpoint displacement.
-        // Both source f64 FMAs return finite nonzero p unchanged. Keep zero
-        // coordinates on the source path to preserve cancellation signs.
+        // Both f64 FMAs preserve any finite p except possibly negative
+        // zero. Adding either sign of zero to positive zero gives +0.
         if (ax0 == bx0 && ay0 == by0 && ax1 == bx1 && ay1 == by1 &&
-            px != 0.0F && py != 0.0F && isfinite(px) && isfinite(py) &&
+            (px != 0.0F || !__builtin_signbit(px)) &&
+            (py != 0.0F || !__builtin_signbit(py)) && isfinite(px) && isfinite(py) &&
             isfinite(f30) && isfinite(f29) && isfinite(dist2))
         {
             *x_out = px;
@@ -1967,6 +2080,13 @@ bool mpCheckFloorRemap(float ax, float ay, float bx, float by, float y_offset,
         mpBoundingCheck2(ax, ay, bx, by);
     }
 
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+    if (already_checked && cb == NULL && y_offset == 0.0F &&
+        msl_mp_use_bounds() && (ay < by || !msl_mp_floor_mask(ax, ay, bx, by)))
+    {
+        return false;
+    }
+#endif
     for (joint = jointListStart; joint != NULL; joint = joint->next) {
         CollLine* line;
         int count;
@@ -5085,6 +5205,9 @@ void mpLib_80055E9C(int joint_id)
     if (m0_0 == mtx[1][1] && m0_0 == mtx[2][2]) {
         m0_3 = mtx[0][3];
         m1_3 = mtx[1][3];
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+        bool moved = false;
+#endif
         v_r4 = &groundCollVtx[joint->inner->vtx_start];
         for (i = 0; i < vtx_count; i++, v_r4++) {
             // GALE01 0x800560EC..0x800561D4: the uniform-scale vertex
@@ -5092,7 +5215,20 @@ void mpLib_80055E9C(int joint_id)
             // like Randall re-derive their floor lines from these).
             v_r4->pos.x = MSL_MP_FMADDS(v_r4->x0, m0_0, m0_3);
             v_r4->pos.y = MSL_MP_FMADDS(v_r4->x4, m0_0, m1_3);
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+            moved |= (v_r4->pos.x != v_r4->x10) | (v_r4->pos.y != v_r4->x14);
+#endif
         }
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+        if (moved) {
+            MSL_MP_LIB.fixed_bounds = 0;
+            if ((u32) joint_id < 32) {
+                MSL_MP_LIB.moving_joints |= 1U << joint_id;
+            }
+        } else if ((u32) joint_id < 32) {
+            MSL_MP_LIB.moving_joints &= ~(1U << joint_id);
+        }
+#endif
         // GALE01 0x800561EC..0x80056228: same fmadds shape for the bounds.
         joint->bounding_min.x =
             MSL_MP_FMADDS(joint->inner->left_bound, m0_0, m0_3) - 30.0F;
@@ -5106,6 +5242,12 @@ void mpLib_80055E9C(int joint_id)
         goto after0;
     }
 
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+    MSL_MP_LIB.fixed_bounds = 0;
+    if ((u32) joint_id < 32) {
+        MSL_MP_LIB.moving_joints |= 1U << joint_id;
+    }
+#endif
     i = 0;
     v_r26 = &groundCollVtx[joint->inner->vtx_start];
     f31 = 0.0F;
@@ -5274,6 +5416,9 @@ void mpVtxGetPos(int vtx_id, float* x_out, float* y_out)
 void mpVtxSetPos(int vtx_id, float x, float y)
 {
     CollVtx* vtx = &groundCollVtx[vtx_id];
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+    MSL_MP_LIB.fixed_bounds = 0;
+#endif
     vtx->pos.x = x;
     vtx->pos.y = y;
 }
@@ -5290,6 +5435,9 @@ void mpLib_80056758(int line_id, float x0, float y0, float x1, float y1)
     CollLine* line = &groundCollLine[line_id];
 
     CollVtx* vtx = &groundCollVtx[line->x0->v0_idx];
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+    MSL_MP_LIB.fixed_bounds = 0;
+#endif
     vtx->pos.x = vtx->x0 + x0;
     vtx->pos.y = vtx->x4 + y0;
 
@@ -5589,6 +5737,9 @@ void mpJointListAdd(int joint_id)
         return;
     }
 
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+    MSL_MP_LIB.fixed_bounds = 0;
+#endif
     joint->flags |= CollJoint_Enabled;
     if (jointListStart == NULL) {
         jointListStart = joint;
@@ -5649,6 +5800,9 @@ void mpJointListUnlink(CollJoint* arg0)
 {
     CollJoint* cur;
 
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+    MSL_MP_LIB.fixed_bounds = 0;
+#endif
     if (arg0 == jointListStart) {
         if (arg0 == jointListEnd) {
             jointListEnd = NULL;
@@ -6184,6 +6338,18 @@ bool mpLib_LineBroadphase(float left, float bottom, float right, float top,
     CollJoint* joints = groundCollJoint;
     CollJoint* joint;
 
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+    if (didCheckBounding && msl_mp_use_bounds()) {
+        MslMpLineBounds* b = &MSL_MP_LIB.bounds[kind == CollLine_Ceiling ? 1 :
+                                             kind == CollLine_LeftWall ? 3 : 2];
+        __m256 y = _mm256_and_ps(
+            _mm256_cmp_ps(_mm256_loadu_ps(b->top), _mm256_set1_ps(bottom), _CMP_NLT_UQ),
+            _mm256_cmp_ps(_mm256_loadu_ps(b->bottom), _mm256_set1_ps(top), _CMP_NGT_UQ));
+        if (!_mm256_movemask_ps(_mm256_and_ps(y, msl_mp_x_mask(b, left, right)))) {
+            return false;
+        }
+    }
+#endif
     for (joint = jointListStart; joint != NULL; joint = joint->next) {
         MapJoint* map_joint;
         int joint_id = joint - joints;

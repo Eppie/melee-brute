@@ -1066,6 +1066,12 @@ bool lbColl_800067F8(Vec3* a, Vec3* b, Vec3* c, Vec3* d, Vec3* e, Vec3* f,
 /// @param[in] broadphase_scale Scale applied to hurt_radius for AABB
 /// rejection.
 /// @return true if the capsule axes overlap within their effective radii.
+#ifdef MSL_DEBUG_COLL
+/* Debug readout for single-lane experiments: every hitbox-vs-hurtbox test of the last step. */
+__attribute__((visibility("default"))) float msl_dbg_last_overlap;
+__attribute__((visibility("default"))) float msl_dbg_coll[512][16];
+__attribute__((visibility("default"))) int msl_dbg_coll_n;
+#endif
 bool lbColl_80006E58(Vec3* hit_start, Vec3* hit_end, Vec3* hurt_start,
                      Vec3* hurt_end, Vec3* hit_closest, Vec3* hurt_closest,
                      MtxPtr hurt_mtx, Vec3* out_contact_pos,
@@ -1512,6 +1518,9 @@ block_39:
     }
     if (is_zero_distance != 0) {
         *out_overlap = (hit_radius + hurt_radius) - closest_dist;
+#ifdef MSL_DEBUG_COLL
+        msl_dbg_last_overlap = *out_overlap;
+#endif
         *out_contact_pos = *hit_closest;
         return 1;
     }
@@ -1573,6 +1582,9 @@ block_39:
     allowed_distance = hit_radius + scaled_hurt_radius;
     hurt_closest_x = hurt_closest->x;
     *out_overlap = allowed_distance - closest_dist;
+#ifdef MSL_DEBUG_COLL
+    msl_dbg_last_overlap = *out_overlap;
+#endif
     // GALE01 0x8000771C/0x80007730/0x80007744 fmadds
     out_contact_pos->x = __fmadds(
         contact_lerp, hit_closest->x - hurt_closest_x, hurt_closest_x);
@@ -1838,10 +1850,29 @@ bool lbColl_80007ECC(HitCapsule* arg0, HurtCapsule* arg1, Mtx arg2,
         } else {
             var_f1 = arg0->scale * hit_scl_y;
         }
+#ifdef MSL_DEBUG_COLL
+        {
+            bool r_;
+            msl_dbg_last_overlap = -999.0f;
+            r_ = lbColl_80006E58(
+                &arg0->x58, &arg0->x4C, &arg1->a_pos, &arg1->b_pos, &sp70, &sp64,
+                var_r9, &arg0->hurt_coll_pos, &arg0->coll_distance, var_f1,
+                arg1->scale, lbColl_804D7A38 * hurt_scl_y);
+            if (msl_dbg_coll_n < 512) {
+                float* d_ = msl_dbg_coll[msl_dbg_coll_n++];
+                d_[0] = r_; d_[1] = msl_dbg_last_overlap;
+                d_[2] = arg0->x58.x; d_[3] = arg0->x58.y; d_[4] = arg0->x4C.x; d_[5] = arg0->x4C.y;
+                d_[6] = arg1->a_pos.x; d_[7] = arg1->a_pos.y; d_[8] = arg1->b_pos.x; d_[9] = arg1->b_pos.y;
+                d_[10] = var_f1; d_[11] = arg1->scale; d_[12] = arg0->damage; d_[13] = sp70.x; d_[14] = sp70.y; d_[15] = 0;
+            }
+            return r_;
+        }
+#else
         return lbColl_80006E58(
             &arg0->x58, &arg0->x4C, &arg1->a_pos, &arg1->b_pos, &sp70, &sp64,
             var_r9, &arg0->hurt_coll_pos, &arg0->coll_distance, var_f1,
             arg1->scale, lbColl_804D7A38 * hurt_scl_y);
+#endif
     }
     return 0;
 }
@@ -1885,10 +1916,29 @@ bool lbColl_8000805C(HitCapsule* arg0, HurtCapsule* arg1, Mtx arg2, s32 arg3,
             var_f1 = arg0->scale * arg4;
         }
 
+#ifdef MSL_DEBUG_COLL
+        {
+            bool r_;
+            msl_dbg_last_overlap = -999.0f;
+            r_ = lbColl_80006E58(&arg0->x58, &arg0->x4C, &arg1->a_pos,
+                                 &arg1->b_pos, &sp74, &sp68, var_r9,
+                                 &arg0->hurt_coll_pos, &arg0->coll_distance,
+                                 var_f1, arg1->scale, lbColl_804D7A38 * arg5);
+            if (msl_dbg_coll_n < 512) {
+                float* d_ = msl_dbg_coll[msl_dbg_coll_n++];
+                d_[0] = r_; d_[1] = msl_dbg_last_overlap;
+                d_[2] = arg0->x58.x; d_[3] = arg0->x58.y; d_[4] = arg0->x4C.x; d_[5] = arg0->x4C.y;
+                d_[6] = arg1->a_pos.x; d_[7] = arg1->a_pos.y; d_[8] = arg1->b_pos.x; d_[9] = arg1->b_pos.y;
+                d_[10] = var_f1; d_[11] = arg1->scale; d_[12] = arg0->damage; d_[13] = sp74.x; d_[14] = sp74.y; d_[15] = 1;
+            }
+            return r_;
+        }
+#else
         return lbColl_80006E58(&arg0->x58, &arg0->x4C, &arg1->a_pos,
                                &arg1->b_pos, &sp74, &sp68, var_r9,
                                &arg0->hurt_coll_pos, &arg0->coll_distance,
                                var_f1, arg1->scale, lbColl_804D7A38 * arg5);
+#endif
     }
     return 0;
 }

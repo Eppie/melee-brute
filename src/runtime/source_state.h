@@ -106,6 +106,14 @@ typedef struct MslMpCollState {
     u32 candidate_flags;
 } MslMpCollState;
 
+#if defined(MSL_CORE_NATIVE) && !defined(MSL_CORE_WASM)
+// Match layout must agree between translation units, including those
+// compiled without the host's vector extensions.
+typedef struct MslMpLineBounds {
+    float left[8], right[8], bottom[8], top[8];
+} MslMpLineBounds;
+#endif
+
 typedef struct MslMpLibState {
     /* refs/melee/src/melee/mp/mpisland.c:mpIsland_80458E88 */
     struct mpIsland_80458E88_t island_root;
@@ -123,6 +131,12 @@ typedef struct MslMpLibState {
     s32 debug_printed;
     s32 debug_values[5];
     Vec3 draw_vertices[0x80];
+#if defined(MSL_CORE_NATIVE) && !defined(MSL_CORE_WASM)
+    u32 moving_joints;
+    signed char fixed_bounds;
+    u16 floor_ids[8];
+    MslMpLineBounds bounds[4];
+#endif
 } MslMpLibState;
 
 typedef struct MslFtCollState {

@@ -187,6 +187,10 @@
 /* 058560 */ void mpLib_80058560(void);
 /* 058614 */ void mpLib_80058614_Floor(void);
 #ifdef MSL_CORE_NATIVE
+#if defined(__AVX2__)
+bool msl_mp_other_floor_possible(float ax, float ay, float ay2,
+                                 float bx, float by, int current);
+#endif
 bool mpLib_LineBroadphase(float left, float bottom, float right, float top,
                           u32 kind, int joint_id_skip, int joint_id_only);
 #endif

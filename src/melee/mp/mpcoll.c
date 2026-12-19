@@ -3935,6 +3935,14 @@ bool mpColl_8004A908_Floor(CollData* coll, int line_id)
     bottom_x = coll->cur_pos.x + coll->ecb.bottom.x;
     bottom_y = coll->cur_pos.y + coll->ecb.bottom.y;
     if (coll->x38 != mpColl_804D64AC) {
+#if defined(MSL_CORE_NATIVE) && defined(__AVX2__)
+        float mid = MSL_MP_FMADDS(
+            0.5F, coll->prev_ecb.top.y + coll->prev_ecb.bottom.y, coll->prev_pos.y);
+        if (!msl_mp_other_floor_possible(prev_bottom_x, prev_bottom_y, mid,
+                                         bottom_x, bottom_y, line_id)) {
+            return false;
+        }
+#endif
         hit_floor = mpCheckFloorRemap(
             prev_bottom_x, prev_bottom_y, bottom_x, bottom_y, 0.0F, NULL,
             &floor_id, &flags, &normal, coll->floor_skip, coll->joint_id_skip,
