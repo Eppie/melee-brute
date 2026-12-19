@@ -1,4 +1,5 @@
 #include "runtime/scalar.h"
+#include "api.h"
 #include "runtime/item_projection.h"
 
 #include "platform/files.h"
@@ -2343,6 +2344,55 @@ static void pack_fighter_state_flags(const Fighter* fp, uint8_t flags[5])
                ppc_state_bit(fp->x221F_b6, 6) | ppc_state_bit(fp->x221F_b7, 7);
 }
 
+// Slippi Recording/SendGamePostFrame.asm. Share the source fields with
+// validation, retaining fractional counters for the recording. The action
+// union at 0x2340 is only a hitstun timer when the hitstun flag is set.
+// Other actions can store native pointers there.
+static MslReplayPostFighter msl_replay_post_fighter(const Fighter* fp,
+                                                     uint8_t visibility)
+{
+    MslReplayPostFighter post = { 0 };
+    post.present = !fp->x221F_b3;
+    post.state_age = fp->cur_anim_frame;
+    post.hitlag = fp->dmg.x195c_hitlag_frames;
+    post.hitstun = fp->x221C_b6 ? fp->mv.co.damage.x0 : 0.0F;
+    post.animation_index = (uint32_t) fp->anim_id;
+    post.ground_id = (uint16_t) fp->coll_data.floor.index;
+    post.instance_hit_by = fp->dmg.x18ec_instancehitby;
+    post.instance_id = fp->x2074.x2088;
+    post.last_attack_landed = (uint8_t) fp->x208C;
+    post.combo_count = (uint8_t) fp->x2090;
+    post.last_hit_by = (uint8_t) fp->dmg.x18c4_source_ply;
+    post.l_cancel = msl_slippi_lcancel_get(fp);
+    pack_fighter_state_flags(fp, post.state_flags);
+    post.state_flags[4] =
+        (post.state_flags[4] & 0x7FU) | ppc_state_bit(visibility, 0);
+    return post;
+}
+
+void msl_core_match_replay_post_frame(MslCoreMatch* match,
+                                      MslReplayPostFrame* frame)
+{
+    int i;
+    // The L-cancel hook reads the active match's Slippi state.
+    msl_core_bind_match(match);
+    memset(frame, 0, sizeof(*frame));
+    for (i = 0; i < match->config.num_players; ++i) {
+        Fighter* fp = GET_FIGHTER(match->fighters[i]);
+        if (!fp->x221F_b3) {
+            frame->leaders[i] =
+                msl_replay_post_fighter(fp, match->output_render_visibility[i]);
+        }
+        if (match->follower_fighters[i] != NULL) {
+            fp = GET_FIGHTER(match->follower_fighters[i]);
+            if (!fp->x221F_b3) {
+                frame->followers[i] = msl_replay_post_fighter(
+                    fp, match->follower_output_render_visibility[i]);
+            }
+        }
+    }
+}
+
 static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
                           MslCoreCompare* compare)
 {
@@ -2366,8 +2416,8 @@ static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
 
     for (i = 0; i < match->config.num_players; ++i) {
         Fighter* fp = GET_FIGHTER(match->fighters[i]);
-        uint8_t state_flags[5];
-        float hitstun = fp->x221C_b6 ? fp->mv.co.damage.x0 : 0.0F;
+        MslReplayPostFighter post =
+            msl_replay_post_fighter(fp, match->output_render_visibility[i]);
         int hurtbox = fp->x1988 != 0 ? fp->x1988 : fp->x198C;
         int jumps_left = fp->co_attrs.max_jumps - fp->x1968_jumpsUsed;
 
@@ -2398,7 +2448,7 @@ static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
         put_player_u16(out, offsetof(MslCoreCompare, action_id), i,
                        (uint16_t) fp->motion_id);
         put_player_u16(out, offsetof(MslCoreCompare, action_frame), i,
-                       (uint16_t) state_age_i16(fp->cur_anim_frame));
+                       (uint16_t) state_age_i16(post.state_age));
         out[offsetof(MslCoreCompare, jumps_left) + i] =
             jumps_left > 0 ? (uint8_t) jumps_left : 0;
         out[offsetof(MslCoreCompare, stocks) + i] =
@@ -2408,33 +2458,27 @@ static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
         put_player_f32(out, offsetof(MslCoreCompare, shield_hp), i,
                        fp->shield_health);
         put_player_u16(out, offsetof(MslCoreCompare, hitlag), i,
-                       float_frames_u16(fp->dmg.x195c_hitlag_frames));
+                       float_frames_u16(post.hitlag));
         put_player_u16(out, offsetof(MslCoreCompare, hitstun), i,
-                       float_frames_u16(hitstun));
+                       float_frames_u16(post.hitstun));
         // Slippi's ExtendPlayerBlock/GetLCancelStatus patches own this byte.
         // refs/slippi-ssbm-asm/Recording/{Recording.s,GetLCancelStatus/}
-        out[offsetof(MslCoreCompare, l_cancel) + i] =
-            msl_slippi_lcancel_get(fp);
+        out[offsetof(MslCoreCompare, l_cancel) + i] = post.l_cancel;
         out[offsetof(MslCoreCompare, hurtbox_state) + i] = (uint8_t) hurtbox;
         put_player_u16(out, offsetof(MslCoreCompare, ground_id), i,
-                       (uint16_t) fp->coll_data.floor.index);
+                       post.ground_id);
         put_player_u32(out, offsetof(MslCoreCompare, animation_index), i,
-                       (uint32_t) fp->anim_id);
+                       post.animation_index);
         put_player_u16(out, offsetof(MslCoreCompare, instance_hit_by), i,
-                       fp->dmg.x18ec_instancehitby);
+                       post.instance_hit_by);
         put_player_u16(out, offsetof(MslCoreCompare, instance_id), i,
-                       fp->x2074.x2088);
+                       post.instance_id);
         out[offsetof(MslCoreCompare, last_attack_landed) + i] =
-            (uint8_t) fp->x208C;
-        out[offsetof(MslCoreCompare, combo_count) + i] = (uint8_t) fp->x2090;
-        out[offsetof(MslCoreCompare, last_hit_by) + i] =
-            (uint8_t) fp->dmg.x18c4_source_ply;
-        pack_fighter_state_flags(fp, state_flags);
-        state_flags[4] =
-            (state_flags[4] & 0x7FU) |
-            ppc_state_bit(match->output_render_visibility[i], 0);
-        memcpy(out + offsetof(MslCoreCompare, state_flags) + i * 5, state_flags,
-               sizeof(state_flags));
+            post.last_attack_landed;
+        out[offsetof(MslCoreCompare, combo_count) + i] = post.combo_count;
+        out[offsetof(MslCoreCompare, last_hit_by) + i] = post.last_hit_by;
+        memcpy(out + offsetof(MslCoreCompare, state_flags) + i * 5,
+               post.state_flags, sizeof(post.state_flags));
     }
 
     // Follower (Nana) lanes mirror the leader extraction above. Slippi's
@@ -2444,8 +2488,7 @@ static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
     // refs/melee/src/melee/ft/ftcolanim.c::ftCo_800BFD04
     for (i = 0; i < match->config.num_players; ++i) {
         Fighter* fp;
-        uint8_t state_flags[5];
-        float hitstun;
+        MslReplayPostFighter post;
         int hurtbox;
         int jumps_left;
 
@@ -2456,7 +2499,8 @@ static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
         if (fp->x221F_b3) {
             continue;
         }
-        hitstun = fp->x221C_b6 ? fp->mv.co.damage.x0 : 0.0F;
+        post = msl_replay_post_fighter(
+            fp, match->follower_output_render_visibility[i]);
         hurtbox = fp->x1988 != 0 ? fp->x1988 : fp->x198C;
         jumps_left = fp->co_attrs.max_jumps - fp->x1968_jumpsUsed;
 
@@ -2484,7 +2528,7 @@ static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
         put_player_u16(out, offsetof(MslCoreCompare, follower_action_id), i,
                        (uint16_t) fp->motion_id);
         put_player_u16(out, offsetof(MslCoreCompare, follower_action_frame), i,
-                       (uint16_t) state_age_i16(fp->cur_anim_frame));
+                       (uint16_t) state_age_i16(post.state_age));
         out[offsetof(MslCoreCompare, follower_jumps_left) + i] =
             jumps_left > 0 ? (uint8_t) jumps_left : 0;
         out[offsetof(MslCoreCompare, follower_stocks) + i] =
@@ -2494,33 +2538,29 @@ static void write_compare(const MslCoreMatch* match, uint32_t frame_seed,
         put_player_f32(out, offsetof(MslCoreCompare, follower_shield_hp), i,
                        fp->shield_health);
         put_player_u16(out, offsetof(MslCoreCompare, follower_hitlag), i,
-                       float_frames_u16(fp->dmg.x195c_hitlag_frames));
+                       float_frames_u16(post.hitlag));
         put_player_u16(out, offsetof(MslCoreCompare, follower_hitstun), i,
-                       float_frames_u16(hitstun));
+                       float_frames_u16(post.hitstun));
         out[offsetof(MslCoreCompare, follower_l_cancel) + i] =
-            msl_slippi_lcancel_get(fp);
+            post.l_cancel;
         out[offsetof(MslCoreCompare, follower_hurtbox_state) + i] =
             (uint8_t) hurtbox;
         put_player_u16(out, offsetof(MslCoreCompare, follower_ground_id), i,
-                       (uint16_t) fp->coll_data.floor.index);
+                       post.ground_id);
         put_player_u32(out, offsetof(MslCoreCompare, follower_animation_index),
-                       i, (uint32_t) fp->anim_id);
+                       i, post.animation_index);
         put_player_u16(out, offsetof(MslCoreCompare, follower_instance_hit_by),
-                       i, fp->dmg.x18ec_instancehitby);
+                       i, post.instance_hit_by);
         put_player_u16(out, offsetof(MslCoreCompare, follower_instance_id), i,
-                       fp->x2074.x2088);
+                       post.instance_id);
         out[offsetof(MslCoreCompare, follower_last_attack_landed) + i] =
-            (uint8_t) fp->x208C;
+            post.last_attack_landed;
         out[offsetof(MslCoreCompare, follower_combo_count) + i] =
-            (uint8_t) fp->x2090;
+            post.combo_count;
         out[offsetof(MslCoreCompare, follower_last_hit_by) + i] =
-            (uint8_t) fp->dmg.x18c4_source_ply;
-        pack_fighter_state_flags(fp, state_flags);
-        state_flags[4] =
-            (state_flags[4] & 0x7FU) |
-            ppc_state_bit(match->follower_output_render_visibility[i], 0);
+            post.last_hit_by;
         memcpy(out + offsetof(MslCoreCompare, follower_state_flags) + i * 5,
-               state_flags, sizeof(state_flags));
+               post.state_flags, sizeof(post.state_flags));
     }
 
     (void) msl_core_write_items_into_zeroed(match, compare->items);

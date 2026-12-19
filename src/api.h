@@ -39,6 +39,20 @@ typedef struct MslReplayPreFrame {
   MslReplayPreFighter leaders[MSL_MAX_PLAYERS], followers[MSL_MAX_PLAYERS];
 } MslReplayPreFrame;
 
+/* Extra SendGamePostFrame data, in physical port order like the pre-frame
+ * hook. state_age, hitlag and hitstun retain the original float values. */
+typedef struct MslReplayPostFighter {
+  float state_age, hitlag, hitstun;
+  uint32_t animation_index;
+  uint16_t ground_id, instance_hit_by, instance_id;
+  uint8_t last_attack_landed, combo_count, last_hit_by, l_cancel;
+  uint8_t state_flags[5], present;
+} MslReplayPostFighter;
+
+typedef struct MslReplayPostFrame {
+  MslReplayPostFighter leaders[MSL_MAX_PLAYERS], followers[MSL_MAX_PLAYERS];
+} MslReplayPostFrame;
+
 typedef enum MslResult {
   MSL_OK = 0,
   MSL_INVALID_ARGUMENT = 1,
@@ -50,6 +64,10 @@ typedef enum MslResult {
 /* Optional caller-owned buffer of batch size. Selected lanes are overwritten
  * at each reset or step. Pass NULL to detach before releasing the buffer. */
 MSL_API MslResult msl_batch_record_pre_frames(MslBatch* batch, MslReplayPreFrame* frames);
+
+/* Read the current frame into caller-owned storage of batch size. All lanes
+ * must have been reset. No buffer remains attached to the batch. */
+MSL_API MslResult msl_batch_replay_post_frames(MslBatch* batch, MslReplayPostFrame* frames);
 
 /* Last damage contact per main fighter, indexed by match and source player.
  * Optional training diagnostics, independent of the policy observation ABI. */

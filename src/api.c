@@ -40,6 +40,7 @@ _Static_assert(MSL_OK == MSL_CORE_OK, "result values must agree");
 _Static_assert(MSL_CHECKPOINT_PAGE_SIZE == MSL_CORE_CHECKPOINT_PAGE, "page sizes must agree");
 _Static_assert(MSL_INCOMPATIBLE == MSL_CORE_INCOMPATIBLE, "result values must agree");
 _Static_assert(sizeof(MslReplayPreFighter) == 64, "MslReplayPreFighter layout");
+_Static_assert(sizeof(MslReplayPostFighter) == 32, "MslReplayPostFighter layout");
 _Static_assert(sizeof(MslPlayerConfig) == 7, "MslPlayerConfig layout");
 _Static_assert(sizeof(MslMatchConfig) == 52, "MslMatchConfig layout");
 _Static_assert(sizeof(MslInputPlayer) == 8, "MslInputPlayer layout");
@@ -408,6 +409,11 @@ MslResult msl_batch_record_pre_frames(MslBatch* batch, MslReplayPreFrame* frames
   if (batch == NULL) return MSL_INVALID_ARGUMENT;
   msl_core_batch_record_pre_frames(batch->runtime, frames);
   return MSL_OK;
+}
+
+MslResult msl_batch_replay_post_frames(MslBatch* batch, MslReplayPostFrame* frames) {
+  if (batch == NULL || frames == NULL) return MSL_INVALID_ARGUMENT;
+  return public_result(msl_core_batch_replay_post_frames(batch->runtime, frames));
 }
 
 MslResult msl_batch_record_throw_di(MslBatch* batch, MslThrowDI* output) {

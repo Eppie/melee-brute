@@ -41,6 +41,19 @@ static inline int selected(const uint8_t* mask, size_t stride, uint32_t index)
     return mask == NULL || mask[(size_t) index * stride] != 0;
 }
 
+MslCoreResult msl_core_batch_replay_post_frames(
+    MslCoreBatch* batch, MslReplayPostFrame* frames)
+{
+    uint32_t lane;
+    for (lane = 0; lane < batch->match_count; ++lane) {
+        if (!batch->initialized[lane]) {
+            return MSL_CORE_INVALID_STATE;
+        }
+        msl_core_match_replay_post_frame(&batch->matches[lane], &frames[lane]);
+    }
+    return MSL_CORE_OK;
+}
+
 MslCoreResult msl_core_batch_hit_credit(const MslCoreBatch* batch, MslHitCredit* output)
 {
     uint32_t lane;

@@ -151,6 +151,9 @@ void msl_core_match_scheduler_invoke(MslCoreMatch* match);
 HSD_GObjEvent msl_core_match_scheduler_invoke_owner(MslCoreMatch* match,
                                                     HSD_GObjEvent owner);
 int msl_core_match_step_finish(MslCoreMatch* match, uint32_t frame_seed);
+struct MslReplayPostFrame;
+void msl_core_match_replay_post_frame(MslCoreMatch* match,
+                                      struct MslReplayPostFrame* frame);
 const MslCoreCompare* msl_core_match_output(const MslCoreMatch* match);
 int msl_core_write_items_into_zeroed(
     const MslCoreMatch* match, MslCoreItem items[MSL_CORE_MAX_ITEMS]);

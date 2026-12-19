@@ -28,6 +28,9 @@ typedef enum MslCoreResult {
     MSL_CORE_INVALID_STATE = 3,
     MSL_CORE_INCOMPATIBLE = 4,
 } MslCoreResult;
+struct MslReplayPostFrame;
+MslCoreResult msl_core_batch_replay_post_frames(
+    MslCoreBatch* batch, struct MslReplayPostFrame* frames);
 MslCoreResult msl_core_batch_hit_credit(const MslCoreBatch* batch, struct MslHitCredit* output);
 
 // Shared by the public API and the single-match simulation benchmark.
