@@ -71,3 +71,11 @@ def test_brinstar_breakable_support_transfers_the_hit_to_the_platform():
     _, marth = _fox_marth_trace(msl.Stage.BRINSTAR, 1489)
     assert marth["percent"] == 7
     assert marth["pos_x"] == np.float32(-61.82790756225586)
+
+
+def test_mushroom_kingdom_ii_carpet_catches_fox():
+    # Pidgit carries Fox onto the moving platform on frame 990.
+    fox, _ = _fox_marth_trace(msl.Stage.MUSHROOM_KINGDOM_II, 990)
+    assert (fox["action_id"], fox["jumps_left"]) == (18, 2)
+    assert fox["pos_x"] == np.float32(57.6473388671875)
+    assert fox["pos_y"] == np.float32(50.55279541015625)

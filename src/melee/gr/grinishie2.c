@@ -613,8 +613,8 @@ void grInishie2_801FD824(HSD_GObj* gobj)
     gp->gv.inishie23.xC8_flags.b0 = 0;
     gp->gv.inishie23.xC8_flags.b2 = 0;
 
-    gp->gv.inishie2.xCA = 0;
-    gp->gv.inishie2.xD8 = spawn_pos;
+    gp->gv.inishie23.xCA = 0;
+    gp->gv.inishie23.xD8 = spawn_pos;
 
     HSD_JObjSetTranslate(Ground_801C3FA4(gobj, 0), &spawn_pos);
 }
