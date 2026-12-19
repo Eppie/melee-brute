@@ -139,13 +139,12 @@ static const grCastle_DynEntries grCs_803B7EA8 = { {
 
 static const Quaternion grCs_803B7EB8 = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-typedef struct grCastle_BlinkTable {
-    s16 data[19];
-} grCastle_BlinkTable;
-
-static const grCastle_BlinkTable grCs_803B7EC8 = {
-    { 0x201, 0x201, 0x201, 0x201, 0x201, 0x201, 0x101, 0x101, 0x101, 0x101,
-      0x101, 0x101, 0x101, 0x101, 0x101, 0x102, 0x102, 0x102, 0x1ff }
+// grCastle_801CF308 reads signed bytes from the big-endian blink table.
+// Keep the delay before the terminator on little-endian hosts too.
+static const s8 grCs_803B7EC8[] = {
+    2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 2, 1, 2, 1, 2, 1, -1,
 };
 
 typedef struct grCastle_WeightTable {
@@ -1231,7 +1230,6 @@ void grCastle_801CF308(Ground_GObj* gobj)
     s32 var_r6 = 0;
     Ground* gp = (Ground*) gobj->user_data;
     HSD_JObj* jobj = (HSD_JObj*) gobj->hsd_obj;
-    grCastle_BlinkTable tbl = grCs_803B7EC8;
     UNUSED int _0;
     UNUSED int _1;
     Vec3 pos;
@@ -1258,7 +1256,7 @@ void grCastle_801CF308(Ground_GObj* gobj)
             } else {
                 HSD_JObjSetFlagsAll(jobj, JOBJ_HIDDEN);
             }
-            val = ((s8*) &tbl)[gp->gv.castle7.xC8];
+            val = grCs_803B7EC8[gp->gv.castle7.xC8];
             if (val != -1) {
                 gp->gv.castle7.xCA = (s16) (2.0 * (f64) val);
             } else {

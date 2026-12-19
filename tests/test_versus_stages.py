@@ -162,3 +162,11 @@ def test_jungle_japes_shared_particle_rng_affects_klaptrap():
     # before the next Klaptrap spawn. Fox is caught on frame 1944.
     fox, _ = _fox_marth_trace(msl.Stage.JUNGLE_JAPES, 1944)
     assert (fox["percent"], fox["hitlag"], fox["action_id"]) == (48, 13, 89)
+
+
+def test_peachs_castle_switch_appears_after_the_last_blink():
+    before = _fox_marth_frame(msl.Stage.PEACHS_CASTLE, 792)["items"]
+    assert not ((before["exists"] != 0) & (before["type"] == 160)).any()
+    after = _fox_marth_frame(msl.Stage.PEACHS_CASTLE, 793)["items"]
+    switch = after[(after["exists"] != 0) & (after["type"] == 160)]
+    assert len(switch) == 1 and switch[0]["pos_x"] == 72
