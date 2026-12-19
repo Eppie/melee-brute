@@ -403,7 +403,14 @@ typedef struct MslBruteStats {
 MSL_API MslResult msl_brute_create(MslBatch* batch, uint32_t env_index, uint32_t level_count,
                                    MslBrute** out_brute);
 MSL_API void msl_brute_destroy(MslBrute* brute);
+// Lifts the write protection for a bulk overwrite (copy, restore); msl_brute_reset restores it.
+MSL_API MslResult msl_brute_open(MslBrute* brute);
 MSL_API MslResult msl_brute_reset(MslBrute* brute);
+// Replace the tracked destination with a copy of a distinct live match.
+// Forgets all levels and sets level 0 to the new root. Unlike a batch copy,
+// this preserves page tracking and needs no intervening open/reset.
+MSL_API MslResult msl_brute_fork(MslBrute* brute, MslBatch* destination, uint32_t destination_index,
+                         const MslBatch* source, uint32_t source_index);
 MSL_API MslResult msl_brute_checkpoint(MslBrute* brute, uint32_t level);
 MSL_API MslResult msl_brute_rollback(MslBrute* brute, uint32_t level);
 MSL_API MslResult msl_brute_hash(MslBrute* brute, uint64_t hash[2]);

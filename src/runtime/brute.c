@@ -2,6 +2,8 @@
 
 #include "runtime/observation.h"
 #include "runtime/scalar.h"
+#include "runtime/savestate.h"
+#include "runtime/context.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -84,6 +86,7 @@ struct MslCoreBrute {
     uint32_t level_count;
     uint32_t* level_dirty;
     int registry_slot;
+    int opened;
 
     MslBruteRules rules;
     int has_rules;
@@ -386,6 +389,18 @@ void msl_core_brute_destroy(MslCoreBrute* brute)
     free(brute);
 }
 
+// Lifts the write protection so the environment can be overwritten in bulk
+// (a copy or a restore); msl_core_brute_reset puts it back.
+MslCoreResult msl_core_brute_open(MslCoreBrute* brute)
+{
+    if (brute == NULL) {
+        return MSL_CORE_INVALID_ARGUMENT;
+    }
+    protect(brute, PROT_READ | PROT_WRITE);
+    brute->opened = 1;
+    return MSL_CORE_OK;
+}
+
 MslCoreResult msl_core_brute_reset(MslCoreBrute* brute)
 {
     uint32_t i;
@@ -394,6 +409,7 @@ MslCoreResult msl_core_brute_reset(MslCoreBrute* brute)
     }
     install_handler();
     protect(brute, PROT_READ);
+    brute->opened = 0;
     memset(brute->written, 0, brute->unit_count);
     brute->dirty_count = 0;
     for (i = 0; i < brute->level_count; ++i) {
@@ -461,6 +477,57 @@ MslCoreResult msl_core_brute_rollback(MslCoreBrute* brute, uint32_t level)
         return MSL_CORE_INVALID_STATE;
     }
     rollback(brute, level);
+    return MSL_CORE_OK;
+}
+
+// Keep protection on cold pages across a sequence of roots. Only write
+// whole or partial pages that have actually changed. Any new writes take
+// the normal first-write fault, so the dirty set stays exact across forks.
+static void copy_changed(uint8_t* dest, const uint8_t* src, size_t size)
+{
+    while (size) {
+        size_t block = BRUTE_PAGE - ((uintptr_t) dest & (BRUTE_PAGE - 1));
+        if (block > size) {
+            block = size;
+        }
+        if (memcmp(dest, src, block) != 0) {
+            memcpy(dest, src, block);
+        }
+        dest += block;
+        src += block;
+        size -= block;
+    }
+}
+
+MslCoreResult msl_core_brute_fork(MslCoreBrute* brute,
+                                  struct MslCoreMatch* destination,
+                                  const struct MslCoreMatch* source)
+{
+    uint32_t i;
+    uint8_t* image;
+    if (brute == NULL || destination == NULL || source == NULL ||
+        destination != brute->match || destination == source)
+    {
+        return MSL_CORE_INVALID_ARGUMENT;
+    }
+    if (brute->opened) {
+        return MSL_CORE_INVALID_STATE;
+    }
+    // Reuse the space of level zero. A level has room for both the whole
+    // pages and their boundary fragments, including the unused arena tail.
+    for (i = 0; i < brute->level_count; ++i) {
+        brute->level_dirty[i] = BRUTE_LEVEL_UNSET;
+    }
+    image = level_buffer(brute, 0);
+    if (msl_core_match_stage_copy(destination, source, image) != 0) {
+        return MSL_CORE_INCOMPATIBLE;
+    }
+    copy_changed(destination->memory.arena, image + sizeof(*destination),
+                 source->memory.used);
+    copy_changed((uint8_t*) destination, image, sizeof(*destination));
+    msl_core_bind_match(destination);
+    brute->has_rules = 0;
+    checkpoint(brute, 0);
     return MSL_CORE_OK;
 }
 
@@ -1389,6 +1456,22 @@ MslCoreResult msl_core_brute_create(MslCoreBatch* batch, uint32_t match_index,
 void msl_core_brute_destroy(MslCoreBrute* brute)
 {
     (void) brute;
+}
+
+MslCoreResult msl_core_brute_fork(MslCoreBrute* brute,
+                                  struct MslCoreMatch* destination,
+                                  const struct MslCoreMatch* source)
+{
+    (void) brute;
+    (void) destination;
+    (void) source;
+    return MSL_CORE_INVALID_STATE;
+}
+
+MslCoreResult msl_core_brute_open(MslCoreBrute* brute)
+{
+    (void) brute;
+    return MSL_CORE_INVALID_STATE;
 }
 
 MslCoreResult msl_core_brute_reset(MslCoreBrute* brute)

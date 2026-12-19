@@ -12,4 +12,11 @@ int msl_core_match_restore(MslCoreMatch* match, const void* buffer,
                            size_t buffer_size);
 int msl_core_match_copy(MslCoreMatch* destination, const MslCoreMatch* source);
 
+// Relocate directly into destination when staging is NULL. Otherwise
+// stage the relocated match and arena in a contiguous caller-provided
+// buffer of sizeof(*destination) + source->memory.used bytes. Staging
+// does not bind or overwrite the destination.
+int msl_core_match_stage_copy(MslCoreMatch* destination,
+                              const MslCoreMatch* source, void* staging);
+
 #endif

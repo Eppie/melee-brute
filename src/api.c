@@ -611,8 +611,28 @@ MslResult msl_brute_create(MslBatch* batch, uint32_t env_index, uint32_t level_c
 
 void msl_brute_destroy(MslBrute* brute) { msl_core_brute_destroy((MslCoreBrute*)brute); }
 
+MslResult msl_brute_open(MslBrute* brute) {
+  return public_result(msl_core_brute_open((MslCoreBrute*)brute));
+}
+
 MslResult msl_brute_reset(MslBrute* brute) {
   return public_result(msl_core_brute_reset((MslCoreBrute*)brute));
+}
+
+MslResult msl_brute_fork(MslBrute* brute, MslBatch* destination, uint32_t destination_index,
+                         const MslBatch* source, uint32_t source_index) {
+  MslCoreResult result;
+  if (destination == NULL || source == NULL) {
+    return MSL_INVALID_ARGUMENT;
+  }
+  result = msl_core_brute_fork((MslCoreBrute*)brute,
+                               msl_core_batch_match(destination->runtime, destination_index),
+                               msl_core_batch_match(source->runtime, source_index));
+  if (result == MSL_CORE_OK) {
+    destination->viewpoint_players[destination_index] = source->viewpoint_players[source_index];
+    destination->max_frames[destination_index] = source->max_frames[source_index];
+  }
+  return public_result(result);
 }
 
 MslResult msl_brute_checkpoint(MslBrute* brute, uint32_t level) {

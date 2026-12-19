@@ -11,6 +11,10 @@ MslCoreResult msl_core_brute_create(MslCoreBatch* batch, uint32_t match_index,
                                     uint32_t level_count,
                                     MslCoreBrute** out_brute);
 void msl_core_brute_destroy(MslCoreBrute* brute);
+MslCoreResult msl_core_brute_fork(MslCoreBrute* brute,
+                                  struct MslCoreMatch* destination,
+                                  const struct MslCoreMatch* source);
+MslCoreResult msl_core_brute_open(MslCoreBrute* brute);
 MslCoreResult msl_core_brute_reset(MslCoreBrute* brute);
 MslCoreResult msl_core_brute_checkpoint(MslCoreBrute* brute, uint32_t level);
 MslCoreResult msl_core_brute_rollback(MslCoreBrute* brute, uint32_t level);

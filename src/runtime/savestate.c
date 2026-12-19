@@ -323,7 +323,8 @@ static void relocate_typed_object(void* address, uint32_t type,
     }
 }
 
-static int relocate_match(MslCoreMatch* match, const RelocBases* bases)
+static int relocate_match(MslCoreMatch* match, uint8_t* arena,
+                          const RelocBases* bases)
 {
     const MslRelocTypeDesc* root = &msl_reloc_type_descs[MSL_RELOC_MATCH];
     const MslRelocRecord* records;
@@ -350,9 +351,10 @@ static int relocate_match(MslCoreMatch* match, const RelocBases* bases)
     {
         return -1;
     }
+    // The image may still be in scratch space. Visit its bytes here,
+    // writing pointers relative to the final addresses in bases.
     records = (const MslRelocRecord*)
-        (bases->destination_match_arena +
-         match->relocation_records_offset);
+        (arena + match->relocation_records_offset);
     for (i = 0; i < match->relocation_count; ++i) {
         const MslRelocRecord* record = &records[i];
         uintptr_t destination;
@@ -362,12 +364,12 @@ static int relocate_match(MslCoreMatch* match, const RelocBases* bases)
             if (offset > sizeof(*match) - sizeof(void*)) {
                 return -1;
             }
-            destination = bases->destination_match + offset;
+            destination = (uintptr_t) match + offset;
         } else {
             if (offset > bases->match_arena_size - sizeof(void*)) {
                 return -1;
             }
-            destination = bases->destination_match_arena + offset;
+            destination = (uintptr_t) arena + offset;
         }
         relocate_typed_object((void*) destination, record->type,
                               record->count, record->stride, record->flags,
@@ -575,7 +577,7 @@ int msl_core_match_restore(MslCoreMatch* match, const void* buffer,
     memcpy(arena, (const uint8_t*) buffer + sizeof(header) + sizeof(*match),
            header.arena_used);
     memcpy(match, (const uint8_t*) buffer + sizeof(header), sizeof(*match));
-    if (relocate_match(match, &bases) != 0) {
+    if (relocate_match(match, arena, &bases) != 0) {
         return -1;
     }
     match->game_data = game_data;
@@ -586,11 +588,14 @@ int msl_core_match_restore(MslCoreMatch* match, const void* buffer,
     return 0;
 }
 
-int msl_core_match_copy(MslCoreMatch* destination, const MslCoreMatch* source)
+int msl_core_match_stage_copy(MslCoreMatch* destination,
+                              const MslCoreMatch* source, void* staging)
 {
     RelocBases bases;
+    MslCoreMatch* image;
     const MslCoreGameData* game_data;
     uint8_t* arena;
+    uint8_t* bytes;
     size_t capacity;
     uint8_t arena_owned;
     if (destination == NULL || source == NULL ||
@@ -601,23 +606,33 @@ int msl_core_match_copy(MslCoreMatch* destination, const MslCoreMatch* source)
     {
         return -1;
     }
-    if (destination == source) {
-        return 0;
-    }
     game_data = destination->game_data;
     arena = destination->memory.arena;
     capacity = destination->memory.capacity;
     arena_owned = destination->memory.arena_owned;
+    image = staging ? (MslCoreMatch*) staging : destination;
+    bytes = staging ? (uint8_t*) staging + sizeof(*image) : arena;
     fill_copy_bases(&bases, source, destination);
-    memcpy(arena, source->memory.arena, source->memory.used);
-    memcpy(destination, source, sizeof(*destination));
-    if (relocate_match(destination, &bases) != 0) {
+    memcpy(bytes, source->memory.arena, source->memory.used);
+    memcpy(image, source, sizeof(*image));
+    if (relocate_match(image, bytes, &bases) != 0) {
         return -1;
     }
-    destination->game_data = game_data;
-    destination->memory.arena = arena;
-    destination->memory.capacity = capacity;
-    destination->memory.arena_owned = arena_owned;
+    image->game_data = game_data;
+    image->memory.arena = arena;
+    image->memory.capacity = capacity;
+    image->memory.arena_owned = arena_owned;
+    return 0;
+}
+
+int msl_core_match_copy(MslCoreMatch* destination, const MslCoreMatch* source)
+{
+    if (destination != NULL && destination == source) {
+        return 0;
+    }
+    if (msl_core_match_stage_copy(destination, source, NULL) != 0) {
+        return -1;
+    }
     msl_core_bind_match(destination);
     return 0;
 }
