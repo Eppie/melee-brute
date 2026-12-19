@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from tools.data.extract import _disc_files, _main_dol, _profile
-from tools.data.raw import DataError, raw_dir, validate_raw_dir
+from tools.data.raw import VERSUS_ARCHIVES, DataError, raw_dir, validate_raw_dir
 
 
 def test_repository_iso_contains_complete_supported_profile() -> None:
@@ -15,7 +15,9 @@ def test_repository_iso_contains_complete_supported_profile() -> None:
     with iso.open("rb") as source:
         profile = _profile(_disc_files(source))
         dol = _main_dol(source)
-    assert len(profile) == 302
+    assert len(profile) == 325
+    assert len(set(VERSUS_ARCHIVES)) == 29
+    assert set(VERSUS_ARCHIVES) <= profile.keys()
     assert {"PlMt.dat", "PlMtAJ.dat"} <= profile.keys()
     assert {"PlGw.dat", "PlGwAJ.dat", "PlGwNr.dat"} <= profile.keys()
     assert {"PlFe.dat", "PlFeAJ.dat", "EfFeData.dat"} <= profile.keys()
@@ -34,4 +36,4 @@ def test_configured_raw_data_profile_is_valid() -> None:
         manifest = validate_raw_dir(path, verify_hashes=False)
     except DataError as exc:
         pytest.fail(str(exc))
-    assert len(manifest["files"]) == 303
+    assert len(manifest["files"]) == 326

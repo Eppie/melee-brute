@@ -59,7 +59,7 @@ def test_peach_pull_throw_reserves_runtime_items(monkeypatch) -> None:
     monkeypatch.setenv("MSL_DATA_DIR", str(ROOT / "data"))
     with msl.EnvBatch(batch_size=64, length=128, num_players=4) as env:
         env.configure_matches([msl.MatchConfig(
-            stage=tuple(msl.Stage)[i % 6], seed=i,
+            stage=tuple(msl.Stage)[i % len(msl.Stage)], seed=i,
             players=tuple(msl.PlayerConfig(msl.Character.PEACH, team_id=t)
                           for t in (0, 1, 1, 0)),
             is_teams=True, friendly_fire=True) for i in range(env.batch_size)])
@@ -423,7 +423,9 @@ def test_supported_character_and_stage_enums() -> None:
         19,
         22,
     ]
-    assert [int(stage) for stage in msl.Stage] == [2, 3, 8, 28, 31, 32]
+    assert [int(stage) for stage in msl.Stage] == [
+        *range(2, 21), *range(22, 26), *range(27, 33),
+    ]
 
 
 def test_envbatch_controller_step_and_arbitrary_restore(monkeypatch) -> None:
