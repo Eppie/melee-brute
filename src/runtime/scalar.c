@@ -2040,9 +2040,12 @@ static uint8_t item_var_source_byte(const Item* item, size_t source_offset)
         }
         return 0;
     }
-    if (kind == It_Kind_Tools || kind == It_Kind_Klap) {
-        // ittools.c owns only xDD4. itklap.c starts at xDF4, beyond
-        // all four sampled bytes. Do not export a previous item's storage.
+    if (kind == It_Kind_Tools || kind == It_Kind_Klap ||
+        kind == It_Kind_Arwing_Laser)
+    {
+        // ittools.c owns only xDD4. Klaptrap and Arwing Laser start at
+        // xDF4, beyond all four sampled bytes. Do not export a previous
+        // item's storage (which can include host pointer bytes).
         if (kind == It_Kind_Tools && source_offset == 3) {
             return (uint8_t) item->xDD4_itemVar.tools.x0;
         }
