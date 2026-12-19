@@ -1,3 +1,31 @@
+# Melee TAS simulator
+
+The `tas` branch powers [Melee TAS](https://github.com/Eppie/melee-tas).
+Start there for setup, match generation and Slippi export. The app fetches
+a tested revision of this branch and builds it locally. You need your own
+NTSC 1.02 disc image for game data.
+
+This fork adds Big Blue, replay recording hooks, checkpoint and search
+improvements, and gameplay fixes to
+[mateo19182/melee-brute](https://github.com/mateo19182/melee-brute).
+The Big Blue stage and vehicle callbacks draw on
+[doldecomp/melee](https://github.com/doldecomp/melee) as recorded in the
+[source ledger](src/upstream_delta_ledger.tsv). See the
+[contribution notes](CONTRIBUTING.md#source-and-documentation-ownership)
+for attribution and the upstream licensing status.
+
+| Branch | Use |
+| --- | --- |
+| `tas` | All 26 fighters, the six tournament stages and Big Blue |
+| [`versus-stages`](https://github.com/Eppie/melee-brute/tree/versus-stages) | Experimental work across all 29 Versus stages, with known crashes |
+| [`main`](https://github.com/Eppie/melee-brute/tree/main) | Upstream snapshot |
+
+The instructions below describe the upstream projects. Use the app's
+[setup instructions](https://github.com/Eppie/melee-tas#try-slipstream)
+to build this fork for showmatches.
+
+---
+
 # melee-brute
 
 **Brute-force search for Melee: this fork adds exact take-back, a forced-win search in C and the `melee_brute` package to melee-sim-light. Start with [BRUTE.md](BRUTE.md).** Below is the simulator's own README.
@@ -16,7 +44,8 @@ engine. The simulator is written in C, built from the
 has a Python API through `melee_sim` and NumPy.
 
 It supports the full playable roster and all six competitive stages, in singles
-and teams matches.
+and teams matches. Big Blue is also available as `Stage.BIG_BLUE` (24).
+Refresh older data with `make extract ISO=/path/to/SSBM.iso` for GrBb.dat.
 
 Gameplay is intended to match Melee with Slippi's gameplay changes. The remaining
 known exception is offscreen magnifier damage: its 1% damage ticks can be off by
