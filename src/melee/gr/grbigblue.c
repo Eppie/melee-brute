@@ -2819,6 +2819,7 @@ f32 grBigBlue_801EC58C(Vec3* pos, Vec3* normal_out, f32 half_height)
     f32 x2;
     f32 bottom;
     u32 i;
+    bool already_checked;
 
     max_y = -3.4028235e38f;
     local_ids = grBb_803B8134;
@@ -2828,6 +2829,12 @@ f32 grBigBlue_801EC58C(Vec3* pos, Vec3* normal_out, f32 half_height)
     top = pos->y + half_height;
     bottom = pos->y - half_height;
 
+    // Only the line filter changes between these floor queries. Reuse the
+    // joint bounds, preserving any bounding check owned by the caller.
+    already_checked = mpCheckedBounding();
+    if (!already_checked) {
+        mpBoundingCheck2(x1, top, x2, bottom);
+    }
     for (i = 0; i < 32; i++) {
         if (mpCheckMultiple(x1, top, x2, bottom, &hit_pos, NULL, NULL,
                             &hit_normal, 1, -1, local_ids.v[i]))
@@ -2841,6 +2848,9 @@ f32 grBigBlue_801EC58C(Vec3* pos, Vec3* normal_out, f32 half_height)
         }
     }
 
+    if (!already_checked) {
+        mpUncheckBounding();
+    }
     return max_y;
 }
 
