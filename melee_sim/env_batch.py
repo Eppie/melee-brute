@@ -55,6 +55,8 @@ class EnvBatch:
         "_handle",
         "_input_storage",
         "_replay_pre_frames",
+        "_replay_post_frames",
+        "_read_post_frames",
         "_hit_credit",
         "_read_credit",
         "_throw_di",
@@ -128,6 +130,25 @@ class EnvBatch:
         if self._replay_pre_frames is None:
             raise RuntimeError("This batch was created without record_pre_frames")
         return self._replay_pre_frames
+
+    @property
+    def replay_post_frames(self) -> np.ndarray:
+        """Read current Slippi post-frame details by physical port.
+
+        The returned array is reused on the next read. Copy it to retain a
+        frame. This also works immediately after restoring a saved match.
+        """
+        self._check_open()
+        if not hasattr(self, "_replay_post_frames"):
+            self._read_post_frames = _native.library().msl_batch_replay_post_frames
+            self._read_post_frames.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            self._read_post_frames.restype = ctypes.c_int
+            self._replay_post_frames = np.empty(self.batch_size, dtype=dtypes.replay_post_frame)
+        _native.check(
+            self._read_post_frames(self._handle, _native.pointer(self._replay_post_frames)),
+            "read replay post-frames",
+        )
+        return self._replay_post_frames
 
     def hit_credit(self) -> np.ndarray:
         """Borrow the current damage-source records, indexed by lane and player."""

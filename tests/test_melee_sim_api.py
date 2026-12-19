@@ -721,3 +721,28 @@ def test_pre_frame_recording_tracks_selected_matches_and_followers(monkeypatch) 
         assert env.replay_pre_frames[1].tobytes() != first[1].tobytes()
         env.reset_matches([1])
         np.testing.assert_array_equal(env.replay_pre_frames, first)
+
+
+def test_replay_post_frames_follow_live_matches_and_restores(monkeypatch) -> None:
+    monkeypatch.setenv("MSL_DATA_DIR", str(ROOT / "data"))
+    fox = msl.PlayerConfig(msl.Character.FOX)
+    climbers = msl.PlayerConfig(msl.Character.ICE_CLIMBERS)
+    with msl.EnvBatch(2, length=3) as env:
+        env.configure_matches([msl.MatchConfig(players=(fox, fox), seed=11),
+                               msl.MatchConfig(players=(climbers, fox), seed=12)])
+        env.reset_all()
+        saved = env.save(1)
+        initial = env.replay_post_frames.copy()
+        np.testing.assert_array_equal(initial["leaders"]["present"], [[1, 1, 0, 0]] * 2)
+        np.testing.assert_array_equal(initial["followers"]["present"], [[0] * 4, [1, 0, 0, 0]])
+        np.testing.assert_array_equal(initial["leaders"]["last_hit_by"][:, :2], [[6, 6]] * 2)
+        assert initial["followers"][1, 0]["state_flags"][4] & 8
+        for _ in range(130):
+            env.step_and_reset(step_mask=np.array([False, True]))
+        after = env.replay_post_frames.copy()
+        assert after[0].tobytes() == initial[0].tobytes()
+        assert after[1].tobytes() != initial[1].tobytes()
+        env.restore(1, saved)
+        np.testing.assert_array_equal(env.replay_post_frames, initial)
+        env.copy_matches_from(env, [1], [0])
+        np.testing.assert_array_equal(env.replay_post_frames[1], initial[0])

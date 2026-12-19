@@ -18,6 +18,17 @@ assert replay_pre_fighter.itemsize == 64
 replay_pre_frame = np.dtype([('leaders', replay_pre_fighter, (MAX_PLAYERS,)),
                              ('followers', replay_pre_fighter, (MAX_PLAYERS,))])
 
+replay_post_fighter = np.dtype([
+    ('state_age', '<f4'), ('hitlag', '<f4'), ('hitstun', '<f4'),
+    ('animation_index', '<u4'), ('ground_id', '<u2'),
+    ('instance_hit_by', '<u2'), ('instance_id', '<u2'),
+    ('last_attack_landed', 'u1'), ('combo_count', 'u1'), ('last_hit_by', 'u1'),
+    ('l_cancel', 'u1'), ('state_flags', 'u1', (5,)), ('present', 'u1'),
+])
+assert replay_post_fighter.itemsize == 32
+replay_post_frame = np.dtype([('leaders', replay_post_fighter, (MAX_PLAYERS,)),
+                              ('followers', replay_post_fighter, (MAX_PLAYERS,))])
+
 _SIZES = {
     "controller_input": 112,
     "input": 32,
