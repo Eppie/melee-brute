@@ -330,6 +330,42 @@ mtx_srt_concat_trig(Mtx out, Mtx parent, Vec3* scale, Vec3* translate,
                     Vec3* parent_scale, const float sin_xyz[3],
                     const float cos_xyz[3])
 {
+#if defined(__AVX512VL__) && defined(__FMA__)
+    if (!parent_scale) {
+        __m128 s = _mm_maskz_loadu_ps(7, sin_xyz);
+        __m128 c = _mm_maskz_loadu_ps(7, cos_xyz);
+        __m128 sc = _mm_maskz_loadu_ps(7, &scale->x);
+        __m128 cy = _mm_shuffle_ps(c,c,0x55);
+        __m128 sy = _mm_shuffle_ps(s,s,0x55);
+        __m128 cz = _mm_shuffle_ps(c,c,0xaa);
+        __m128 sz = _mm_shuffle_ps(s,s,0xaa);
+        // Shared products of columns 0..2 for the first two rows.
+        __m128 base = _mm_permutex2var_ps(s, _mm_setr_epi32(5,0,4,3), c);
+        __m128 mixed = _mm_mul_ps(base, _mm_move_ss(sy, sc));
+        __m128 offset = _mm_permutex2var_ps(s, _mm_setr_epi32(3,4,0,3), c);
+        __m128 off0 = _mm_xor_ps(_mm_maskz_mul_ps(6, offset, sz),
+                                   _mm_setr_ps(-0.0f,-0.0f,0,0));
+        __m128 off1 = _mm_xor_ps(_mm_maskz_mul_ps(6, offset, cz),
+                                   _mm_setr_ps(-0.0f,0,-0.0f,0));
+        __m128 yz = _mm_move_ss(sc, _mm_set_ss(1.0F));
+        __m128 local0 = _mm_mul_ps(yz, _mm_fmadd_ps(cz, mixed, off0));
+        __m128 local1 = _mm_mul_ps(yz, _mm_fmadd_ps(sz, mixed, off1));
+        __m128 neg = _mm_xor_ps(sc, _mm_set_ss(-0.0f));
+        __m128 local2 = _mm_mul_ps(_mm_move_ss(base, sy), neg);
+        local2 = _mm_mask_mul_ps(local2, 6, cy, local2);
+        local0 = _mm_insert_ps(local0, _mm_load_ss(&translate->x), 0x30);
+        local1 = _mm_insert_ps(local1, _mm_load_ss(&translate->y), 0x30);
+        local2 = _mm_insert_ps(local2, _mm_load_ss(&translate->z), 0x30);
+        for (int row = 0; row < 3; ++row) {
+            __m128 world = _mm_mul_ps(_mm_set1_ps(parent[row][0]), local0);
+            world = _mm_fmadd_ps(_mm_set1_ps(parent[row][1]), local1, world);
+            world = _mm_fmadd_ps(_mm_set1_ps(parent[row][2]), local2, world);
+            world = _mm_mask_add_ps(world, 8, world, _mm_loadu_ps(parent[row]));
+            _mm_storeu_ps(out[row], world);
+        }
+        return;
+    }
+#endif
     float scale_x2 = scale->x;
     float scale_x1 = scale->x;
     float scale_x = scale->x;
@@ -403,7 +439,7 @@ mtx_srt_concat_trig(Mtx out, Mtx parent, Vec3* scale, Vec3* translate,
                                  world);
             world = _mm_fmadd_ps(_mm_set1_ps(parent[row][2]), local2,
                                  world);
-#if defined(__AVX512VL__)
+#if defined(__AVX512VL__) && defined(__FMA__)
             world = _mm_mask3_fmadd_ps(_mm_set1_ps(1.0F),
                                        _mm_set1_ps(parent[row][3]), world, 8);
 #else

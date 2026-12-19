@@ -25,11 +25,14 @@ enum {
     MSL_FIGHTER_POSE_TRACKS_PER_PLAYER = 384,
     MSL_FIGHTER_POSE_TRACK_CAPACITY =
         MSL_FIGHTER_POSE_TRACKS_PER_PLAYER * 4,
+    // Bound the shared table size. Other lags use the ordinary decoder.
+    MSL_POSE_MAX_LAG = 36,
+    MSL_POSE_LANDING_ROWS = MSL_POSE_MAX_LAG * (MSL_POSE_MAX_LAG + 1) / 2,
     MSL_FIGHTER_POSE_ECB_CAPACITY = 8,
     MSL_FIGHTER_POSE_ECB_JOINT_CAPACITY = 32,
     MSL_FIGHTER_POSE_MAGIC = 0x4D534C50,
     MSL_FIGHTER_POSE_PROGRAM_NONE = 0x1FFF,
-    MSL_FIGHTER_POSE_PROGRAM_NODE_NONE = UINT32_MAX,
+    MSL_FIGHTER_POSE_PROGRAM_NODE_NONE = (1U << 26) - 1,
 };
 
 typedef struct MslFighterPoseTrack {
@@ -70,17 +73,35 @@ typedef struct MslFighterPoseJoint {
 #endif
     uint16_t parent_index;
     uint16_t tree_count;
-    uint32_t program_node_index;
-    uint16_t program_is_figa : 1;
-    uint16_t program_filtered : 1;
-    uint16_t decoder_synced : 1;
-    // Last integer frame published from the pose table, or
-    // MSL_FIGHTER_POSE_TABLE_FRAME_NONE when the decoder owns the tracks.
-    // Dropping out of the table path resyncs the track decoder at this
-    // exact integer frame so the wait-subtraction arithmetic reproduces the
-    // source engine's incremental accumulation bit-exactly.
-    uint16_t last_table_frame : 11;
+    // The sample cursor changes on each tick. Pack the other flags
+    // alongside the program index so advancing it is a single store.
+    uint32_t program_node_index : 26;
+    uint32_t program_is_figa : 1;
+    uint32_t program_filtered : 1;
+    uint32_t decoder_synced : 1;
+    // Conservative tree properties, set only on the root. A temporary
+    // attachment or IK correction can suspend the fast tree walk.
+    uint32_t root_has_constraints : 1;
+    uint32_t root_mixed_scale : 1;
+    uint32_t root_has_restored_srt : 1;
+    // Last integer sample, or NONE when the decoder owns the tracks.
+    // A rate change resynchronizes the decoder at this exact frame.
+    uint16_t last_table_frame;
+    // Zero outside a cached landing. A nonzero pair identifies the
+    // decoder state after landing_step applications of the adjusted rate.
+    uint8_t landing_lag;
+    uint8_t landing_step;
 } MslFighterPoseJoint;
+
+#define MSL_FIGHTER_POSE_SRT_RESTORED (UINT32_C(1) << 31)
+void msl_fighter_pose_srt_restored(HSD_JObj* joint);
+void msl_fighter_pose_note_constraint(HSD_JObj* joint);
+void msl_fighter_pose_release_constraint(HSD_JObj* joint);
+void msl_fighter_pose_note_scale_change(HSD_JObj* joint);
+void msl_fighter_pose_clear_quaternions(HSD_JObj* root);
+#if defined(MSL_CORE_NATIVE) && !defined(MSL_CORE_WASM)
+bool msl_fighter_pose_animate_unblended(HSD_JObj* root);
+#endif
 
 #define MSL_FIGHTER_POSE_TABLE_FRAME_NONE 0x7FFu
 #ifdef MSL_CORE_WASM
@@ -120,6 +141,7 @@ typedef struct MslFighterPoseProgram {
     uint32_t frame_value_count;
     uint16_t node_count;
     uint16_t sample_count;
+    uint16_t row_count;
 } MslFighterPoseProgram;
 
 typedef struct MslFighterPoseProgramNode {
@@ -151,6 +173,7 @@ typedef struct MslFighterPosePrograms {
 } MslFighterPosePrograms;
 
 int msl_fighter_pose_init(MslFighterPose* pose, uint8_t player_count);
+float msl_fighter_pose_sample_value(uint8_t type, float value);
 int msl_fighter_pose_programs_init(MslFighterPosePrograms* programs);
 void msl_fighter_pose_programs_deinit(MslFighterPosePrograms* programs);
 #ifdef MSL_CORE_NATIVE
@@ -174,6 +197,9 @@ void msl_fighter_pose_request_joint(HSD_JObj* joint, float frame);
 void msl_fighter_pose_request_tree(HSD_JObj* root, float frame);
 void msl_fighter_pose_set_tree_flags(HSD_JObj* root, uint32_t flags);
 void msl_fighter_pose_set_tree_rate(HSD_JObj* root, float rate);
+MslFighterPoseJoint* msl_fighter_pose_animate_until(
+    MslFighterPoseJoint* node, MslFighterPoseJoint* end,
+    HSD_JObj* trans, HSD_JObj* offset);
 void msl_fighter_pose_animate_joint(HSD_JObj* joint);
 void msl_fighter_pose_animate_tree(HSD_JObj* root);
 #ifdef MSL_CORE_WASM

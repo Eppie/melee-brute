@@ -14,6 +14,8 @@ typedef struct MslSubsystemOwner {
     uint64_t calls;
 } MslSubsystemOwner;
 
+MslPoseProfile msl_pose_profile;
+
 static struct {
     uint64_t cycles[MSL_PROFILE_BUCKET_COUNT];
     uint64_t calls[MSL_PROFILE_BUCKET_COUNT];
@@ -51,6 +53,7 @@ void msl_subsystem_profile_reset(void)
     uint64_t best = UINT64_MAX;
     size_t i;
     memset(&profile, 0, sizeof(profile));
+    memset(&msl_pose_profile, 0, sizeof(msl_pose_profile));
     for (i = 0; i < 4096; ++i) {
         uint64_t started = msl_profile_cycles();
         uint64_t elapsed = msl_profile_cycles() - started;
@@ -92,6 +95,17 @@ void msl_subsystem_profile_report(void)
                "\n",
                names[i], profile.calls[i], profile.cycles[i]);
     }
+#define POSE_COUNT(field) printf("pose_count " #field " %" PRIu64 "\n", msl_pose_profile.field)
+    POSE_COUNT(joints);
+    POSE_COUNT(table_hits);
+    POSE_COUNT(rotation_only);
+    POSE_COUNT(fractional);
+    POSE_COUNT(decoder_rebuilds);
+    POSE_COUNT(root_visits);
+    POSE_COUNT(root_products);
+    POSE_COUNT(ecb_checks);
+    POSE_COUNT(ecb_dirty);
+#undef POSE_COUNT
     for (i = 0; i < MSL_SUBSYSTEM_OWNER_CAPACITY; ++i) {
         if (profile.owners[i].address != 0) {
             printf("subsystem_owner address=%#" PRIxPTR " calls=%" PRIu64

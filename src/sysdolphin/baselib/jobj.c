@@ -1221,6 +1221,9 @@ void HSD_JObjPrependRObj(HSD_JObj* jobj, HSD_RObj* robj)
     if (jobj == NULL || robj == NULL) {
         return;
     }
+#ifdef MSL_CORE_NATIVE
+    msl_fighter_pose_note_constraint(jobj);
+#endif
     jobj->robj = robj_set_next(robj, jobj->robj);
 }
 
@@ -1237,6 +1240,9 @@ void HSD_JObjDeleteRObj(HSD_JObj* jobj, HSD_RObj* robj)
             if (cur == robj) {
                 *cur_ptr = cur->next;
                 robj->next = NULL;
+#ifdef MSL_CORE_NATIVE
+                msl_fighter_pose_release_constraint(jobj);
+#endif
                 return;
             }
             cur_ptr = &cur->next;
@@ -1255,6 +1261,11 @@ u32 HSD_JObjGetFlags(HSD_JObj* jobj)
 void HSD_JObjSetFlags(HSD_JObj* jobj, u32 flags)
 {
     if (jobj != NULL) {
+#ifdef MSL_CORE_NATIVE
+        if (flags & (JOBJ_JOINT | JOBJ_MTX_INDEP_SRT)) {
+            msl_fighter_pose_note_constraint(jobj);
+        }
+#endif
         if ((jobj->flags ^ flags) & JOBJ_CLASSICAL_SCALE) {
             // manually inlined HSD_JObjSetMtxDirty
             if (jobj != NULL && !HSD_JObjMtxIsDirty(jobj)) {
@@ -1281,6 +1292,11 @@ void HSD_JObjSetFlagsAll(HSD_JObj* jobj, u32 flags)
 void HSD_JObjClearFlags(HSD_JObj* jobj, u32 arg1)
 {
     if (jobj != NULL) {
+#ifdef MSL_CORE_NATIVE
+        if (arg1 & JOBJ_CLASSICAL_SCALE) {
+            msl_fighter_pose_note_scale_change(jobj);
+        }
+#endif
         if ((jobj->flags ^ arg1) & JOBJ_CLASSICAL_SCALE) {
             // manually inlined HSD_JObjSetMtxDirty
             if (jobj != NULL && !HSD_JObjMtxIsDirty(jobj)) {

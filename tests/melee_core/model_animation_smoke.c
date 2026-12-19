@@ -88,7 +88,8 @@ static int msl_test_sample_publication(MslFighterPose* pose)
                 }
                 for (i = 0; i < 9; ++i) {
                     if (type_mask & (1U << channels[i])) {
-                        values[value++] = source_values[channels[i]];
+                        values[value++] = msl_fighter_pose_sample_value(
+                            channels[i], source_values[channels[i]]);
                     }
                 }
                 memset(&joint.rotate, 0xA5, sizeof(joint.rotate));
@@ -169,6 +170,66 @@ static int msl_test_sample_publication(MslFighterPose* pose)
     }
     pose->joint_count = base;
     msl_context_fighter_pose_programs = saved;
+    return 0;
+}
+
+// Compare the grouped camera operation to independent scalar calls.
+// Include both branches of the reduction, the small polynomial transition,
+// signed zeros and the nearest floats on either side of the vector limit.
+static int msl_test_camera_angles(void)
+{
+    static const u32 special[] = {
+        0, 0x80000000, 1, 0x80000001, 0x3F3FFFFF, 0x3F400000,
+        0x3F400001, 0xBF400001, 0x398E2C18, 0x398E2C19, 0x398E2C1A,
+    };
+    float (*volatile scalar)(float) = tanf;
+    u32 state = 0x12345ABU;
+    for (unsigned i = 0; i < 32768; ++i) {
+        float x[6], result[6];
+        for (unsigned j = 0; j < 6; ++j) {
+            state = state * 1664525U + 1013904223U;
+            if (i < sizeof(special) / sizeof(*special)) {
+                memcpy(&x[j], &special[i], sizeof(float));
+            } else if (i & 1) {
+                u32 bits = (state & 0x80000000U) | (state % 0x3f400001U);
+                memcpy(&x[j], &bits, sizeof(float));
+            } else {
+                x[j] = (s16) (state >> 16) * (0.75F / 32768);
+            }
+        }
+        msl_tanf6(x, result);
+        for (unsigned j = 0; j < 6; ++j) {
+            float expected = scalar(x[j]);
+            if (memcmp(&expected, &result[j], sizeof(float)) != 0) {
+                fprintf(stderr, "camera tangent %a: expected %a, got %a\n",
+                        x[j], expected, result[j]);
+                return -1;
+            }
+        }
+    }
+    return 0;
+}
+
+static int msl_test_facing_angles(void)
+{
+    static const u32 y_bits[] = {
+        0, 0x80000000, 0x3fc90fda, 0x3fc90fdb, 0x3fc90fdc,
+        0xbfc90fda, 0xbfc90fdb, 0xbfc90fdc,
+    };
+    for (unsigned i = 0; i < sizeof(y_bits)/sizeof(*y_bits); ++i) {
+        for (unsigned j = 0; j < 4; ++j) {
+            float a[3] = { j & 1 ? -0.0F : 0.0F, 0, j & 2 ? -0.0F : 0.0F };
+            float s[3], c[3], expected_s[3], expected_c[3];
+            memcpy(&a[1], &y_bits[i], sizeof(float));
+            msl_sincosf_many(a, expected_s, expected_c, 3);
+            msl_sincosf3(a, s, c);
+            if (memcmp(s, expected_s, sizeof(s)) ||
+                memcmp(c, expected_c, sizeof(c))) {
+                fprintf(stderr, "facing angle mismatch %a\n", a[1]);
+                return -1;
+            }
+        }
+    }
     return 0;
 }
 
@@ -522,6 +583,70 @@ static void msl_test_source_root_position(MslFighterPose* pose,
     }
 }
 
+// A ground IK correction can be restored while the joint is already
+// dirty, or while a parent blocks this translation walk. Neither case
+// consumes it. A temporary grab should only suspend the stationary-root
+// shortcut for as long as a constraint remains.
+static int msl_test_temporary_constraints(MslFighterPose* pose)
+{
+    HSD_JObj root = { 0 }, parent = { 0 }, tip = { 0 };
+    HSD_RObj a = { 0 }, b = { 0 };
+    uint16_t base = pose->joint_count;
+    Vec3 position = { 0 };
+    root.flags = parent.flags = tip.flags = JOBJ_CLASSICAL_SCALE;
+    root.child = &parent;
+    parent.parent = &root;
+    parent.child = &tip;
+    tip.parent = &parent;
+    msl_fighter_pose_register_tree(&root);
+    MslFighterPoseJoint* tree = (MslFighterPoseJoint*) root.aobj;
+    MslFighterPoseJoint* leaf = (MslFighterPoseJoint*) tip.aobj;
+    if (tree->root_mixed_scale || tree->root_has_constraints) {
+        return -1;
+    }
+    tip.flags |= JOBJ_MTX_DIRTY;
+    msl_fighter_pose_srt_restored(&tip);
+    msl_fighter_pose_set_root_position(&root, &position);
+    if (!tree->root_has_restored_srt ||
+        !(leaf->flags & MSL_FIGHTER_POSE_SRT_RESTORED))
+    {
+        return -1;
+    }
+    tip.flags &= ~JOBJ_MTX_DIRTY;
+    parent.flags |= JOBJ_MTX_INDEP_PARENT;
+    msl_fighter_pose_set_root_position(&root, &position);
+    if (!tree->root_has_restored_srt || HSD_JObjMtxIsDirty(&tip)) {
+        return -1;
+    }
+    parent.flags &= ~JOBJ_MTX_INDEP_PARENT;
+    msl_fighter_pose_set_root_position(&root, &position);
+    if (tree->root_has_restored_srt || !HSD_JObjMtxIsDirty(&tip) ||
+        (leaf->flags & MSL_FIGHTER_POSE_SRT_RESTORED))
+    {
+        return -1;
+    }
+    tip.flags &= ~JOBJ_MTX_DIRTY;
+    HSD_JObjPrependRObj(&parent, &a);
+    HSD_JObjPrependRObj(&tip, &b);
+    HSD_JObjDeleteRObj(&parent, &a);
+    msl_fighter_pose_set_root_position(&root, &position);
+    if (!tree->root_has_constraints || !HSD_JObjMtxIsDirty(&tip)) {
+        return -1;
+    }
+    HSD_JObjDeleteRObj(&tip, &b);
+    if (tree->root_has_constraints) {
+        return -1;
+    }
+    parent.flags |= JOBJ_JOINT1;
+    HSD_JObjPrependRObj(&tip, &b);
+    HSD_JObjDeleteRObj(&tip, &b);
+    if (!tree->root_has_constraints) {
+        return -1;
+    }
+    pose->joint_count = base;
+    return 0;
+}
+
 static int msl_test_root_translation(MslFighterPose* pose)
 {
     static const int parents[] = { -1, 0, 1, 1, 0, 4, 4, 6 };
@@ -626,6 +751,8 @@ int main(int argc, char** argv)
     if (msl_fighter_pose_init(&context.match.fighter_pose, 1) != 0 ||
         msl_test_dirty_traversal(&context.match.fighter_pose) != 0 ||
         msl_test_root_translation(&context.match.fighter_pose) != 0 ||
+        msl_test_temporary_constraints(&context.match.fighter_pose) != 0 ||
+        msl_test_camera_angles() != 0 || msl_test_facing_angles() != 0 ||
         msl_test_acos_seed() != 0 || msl_test_slerp_weights() != 0 ||
         msl_test_blend_publication() != 0 || msl_test_srt_concat() != 0 ||
         msl_test_sample_publication(&context.match.fighter_pose) != 0)

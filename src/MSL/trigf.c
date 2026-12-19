@@ -464,6 +464,26 @@ void msl_sincosf_many(const f32* xyz, f32* sin_out, f32* cos_out, int count)
 
 void msl_sincosf3(const f32 xyz[3], f32 sin_out[3], f32 cos_out[3])
 {
+#if defined(__AVX512F__)
+    // The normal pose and the two facing directions have zero pitch
+    // and roll. For yaw = +/- pi/2 the small, odd-quadrant branch of
+    // msl_sincosf_vector returns +/-1 and the *negative reduction*.
+    // The stored half-pi is inexact. Keep that residual in the matrix.
+    const float half_pi = (float) M_PI * 0.5F;
+    if (xyz[0] == 0.0F && xyz[2] == 0.0F &&
+        (xyz[1] == 0.0F || __builtin_fabsf(xyz[1]) == half_pi))
+    {
+        float y = __builtin_fmaf(__four_over_pi_m1[0], half_pi, half_pi - 2.0F);
+        y = __builtin_fmaf(__four_over_pi_m1[1], half_pi, y);
+        y = __builtin_fmaf(__four_over_pi_m1[2], half_pi, y);
+        y = __builtin_fmaf(__four_over_pi_m1[3], half_pi, y);
+        sin_out[0] = sin_out[2] = 0.0F;
+        cos_out[0] = cos_out[2] = 1.0F;
+        sin_out[1] = xyz[1] == 0.0F ? 0.0F : __builtin_copysignf(1.0F, xyz[1]);
+        cos_out[1] = xyz[1] == 0.0F ? 1.0F : -y;
+        return;
+    }
+#endif
     msl_sincosf_many(xyz, sin_out, cos_out, 3);
 }
 #endif
@@ -554,3 +574,38 @@ f32 tanf(f32 x)
     return sin__Ff(x) / cos__Ff(x);
 #endif
 }
+
+#ifdef MSL_CORE_NATIVE
+// Vectorize the camera's six tangents together. At |x| <= 0.75, the
+// quadrant is zero, including both signed zeros. Preserve the four fused
+// reduction steps, two polynomials and the final division from tanf.
+void msl_tanf6(const float angles[6], float out[6])
+{
+#if defined(__AVX512F__) && defined(__AVX512VL__)
+    __m256 x = _mm256_maskz_loadu_ps(0x3f, angles);
+    __m256 abs_x = _mm256_andnot_ps(_mm256_set1_ps(-0.0f), x);
+    if (!_mm256_movemask_ps(_mm256_cmp_ps(abs_x, _mm256_set1_ps(0.75f), _CMP_NLE_UQ))) {
+        __m256 y = x;
+        for (int i = 0; i < 4; ++i) {
+            y = _mm256_fmadd_ps(x, _mm256_set1_ps(__four_over_pi_m1[i]), y);
+        }
+        __m256 ysq = _mm256_mul_ps(y, y);
+        __m256 c = _mm256_set1_ps(__sincos_poly[0]);
+        __m256 s = _mm256_set1_ps(__sincos_poly[1]);
+        for (int i = 2; i < 10; i += 2) {
+            c = _mm256_fmadd_ps(c, ysq, _mm256_set1_ps(__sincos_poly[i]));
+            s = _mm256_fmadd_ps(s, ysq, _mm256_set1_ps(__sincos_poly[i+1]));
+        }
+        __mmask8 small = _mm256_cmp_ps_mask(
+            _mm256_andnot_ps(_mm256_set1_ps(-0.0f), y),
+            _mm256_set1_ps(__epsilon), _CMP_LT_OQ);
+        s = _mm256_mask_mov_ps(_mm256_mul_ps(s, y), small, _mm256_fmadd_ps(
+            y, _mm256_set1_ps(__sincos_poly[9]), _mm256_setzero_ps()));
+        c = _mm256_mask_mov_ps(c, small, _mm256_set1_ps(1.0f));
+        _mm256_mask_storeu_ps(out, 0x3f, _mm256_div_ps(s, c));
+        return;
+    }
+#endif
+    for (int i = 0; i < 6; ++i) out[i] = tanf(angles[i]);
+}
+#endif

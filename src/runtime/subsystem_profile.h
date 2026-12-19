@@ -28,6 +28,21 @@ typedef enum MslProfileBucket {
     MSL_PROFILE_BUCKET_COUNT,
 } MslProfileBucket;
 
+// Count paths, without putting a clock read around each individual joint.
+typedef struct MslPoseProfile {
+    uint64_t joints;
+    uint64_t table_hits;
+    uint64_t rotation_only;
+    uint64_t fractional;
+    uint64_t decoder_rebuilds;
+    uint64_t root_visits;
+    uint64_t root_products;
+    uint64_t ecb_checks;
+    uint64_t ecb_dirty;
+} MslPoseProfile;
+
+extern MslPoseProfile msl_pose_profile;
+
 static inline uint64_t msl_profile_cycles(void)
 {
     unsigned int aux;

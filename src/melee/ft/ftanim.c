@@ -197,9 +197,26 @@ void ftAnim_8006E054(Fighter* fp, HSD_JObj* jobj, HSD_JObj* arg2,
     u32 temp_r4_3;
     u32 temp_r4_4;
 
+#ifdef MSL_CORE_NATIVE
+    MslFighterPoseJoint* cursor = NULL;
+    MslFighterPoseJoint* end = NULL;
+    if (jobj && !jobj->parent && !jobj->next &&
+        msl_fighter_pose_owns_animation(jobj->aobj))
+    {
+        cursor = (MslFighterPoseJoint*) jobj->aobj;
+        end = cursor + cursor->tree_count;
+    }
+#endif
     HSD_AObjInitEndCallBack();
 
     while (jobj != NULL) {
+#ifdef MSL_CORE_NATIVE
+        if (cursor) {
+            cursor = msl_fighter_pose_animate_until(cursor, end, arg2, arg3);
+            if (cursor == end) break;
+            jobj = cursor->joint;
+        }
+#endif
         if (jobj == arg2) {
             if (jobj != NULL) {
                 sp50.x = sp50.y = sp50.z = 0.0F;
@@ -247,6 +264,12 @@ void ftAnim_8006E054(Fighter* fp, HSD_JObj* jobj, HSD_JObj* arg2,
             HSD_JObjAnim(jobj);
         }
 
+#ifdef MSL_CORE_NATIVE
+        if (cursor) {
+            ++cursor;
+            continue;
+        }
+#endif
         if (!(HSD_JObjGetFlags(jobj) & 0x1000) &&
             HSD_JObjGetChild(jobj) != NULL)
         {
@@ -382,7 +405,18 @@ void ftAnim_8006E9B4(Fighter_GObj* gobj)
 
     jobj = GET_JOBJ(gobj);
     if (fp->x8A4_animBlendFrames == 0.0F) {
+#if defined(MSL_CORE_NATIVE) && !defined(MSL_CORE_WASM)
+        if (!Fighter_AnimFlag(fp, 0) && fp->parts[FtPart_TopN].joint == jobj &&
+            msl_fighter_pose_animate_unblended(jobj))
+        {
+            goto animated;
+        }
+#endif
+#ifdef MSL_CORE_NATIVE
+        msl_fighter_pose_clear_quaternions(jobj);
+#else
         HSD_JObjClearFlagsAll(jobj, JOBJ_USE_QUATERNION);
+#endif
         if (Fighter_AnimFlag(fp, 0)) {
             ftAnim_8006E054(
                 fp, jobj,
@@ -421,6 +455,7 @@ void ftAnim_8006E9B4(Fighter_GObj* gobj)
         }
     }
 
+animated:
     if (Fighter_AnimFlag(fp, 2)) {
         if (ftAnim_8006F3DC(gobj) < fp->cur_anim_frame) {
             fp->x898_unk += fp->cur_anim_frame + fp->frame_speed_mul;
