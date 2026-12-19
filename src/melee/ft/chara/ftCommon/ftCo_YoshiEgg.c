@@ -120,6 +120,7 @@ void ftCo_800BBED4(Fighter_GObj* gobj, Fighter_GObj* arg1)
         // Retail fp+0x2348 is the egg animation-rate timer. The live x0
         // pointer widens on hosted 64-bit builds, so use its owning member.
         fp->mv.co.yoshiegg.x8 = 0;
+        fp->mv.co.yoshiegg.x0_lane = 0;
         fp->mv.co.yoshiegg.x0 = arg1;
         fp->take_dmg_2_cb = ftCo_800BC3D0;
         ftCommon_8007EFC0(fp, 1);

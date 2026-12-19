@@ -101,6 +101,7 @@ void ftKb_SpecialNYs_8010AC78(Fighter_GObj* victim, Fighter_GObj* gobj)
     fp->facing_dir = ftKb_SpecialNYs_80109290(gobj);
     fp->dmg.x182c_behavior = ftKb_SpecialNYs_8010929C(gobj);
     fp->mv.ca.specialhi.vel.y = 0.0f;
+    fp->mv.co.yoshiegg.x0_lane = 0;
     fp->mv.co.yoshiegg.x0 = gobj;
     fp->take_dmg_2_cb = fn_8010B16C;
     ftCommon_8007EFC0(fp, 1);

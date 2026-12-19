@@ -44,6 +44,7 @@ void ftCo_800C7590(Fighter_GObj* gobj)
                               0.0f, NULL);
     fp->take_dmg_cb = fn_800C74CC;
     fp->death2_cb = fn_800C7568;
+    fp->mv.co.captureleadead.x0_lane = 0;
     fp->mv.co.captureleadead.x0 = (Item_GObj*) fp->dmg.x1868_source;
     ftCommon_8007E2FC(gobj);
     cd = p_ftCommonData;

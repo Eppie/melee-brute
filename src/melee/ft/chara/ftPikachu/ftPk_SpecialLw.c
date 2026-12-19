@@ -145,6 +145,7 @@ void ftPk_SpecialLw_Enter(HSD_GObj* gobj)
     // The source zeroes the thunder article pointer through its 32-bit
     // specialhi.x0 alias; the hosted full-width slot needs the actual
     // owner lane named. PPC behavior is unchanged.
+    fp->mv.pk.speciallw.x0_source_word = 0;
     fp->mv.pk.speciallw.x0 = NULL;
     Fighter_ChangeMotionState(gobj, 359, 0, 0.0f, 1.0f, 0.0f, 0);
     ftAnim_8006EBA4(gobj);
@@ -158,6 +159,7 @@ void ftPk_SpecialAirLw_Enter(HSD_GObj* gobj)
     fp->mv.pk.specialhi.x4 = 1;
     // See ftPk_SpecialLw_Enter: the hosted thunder-pointer slot is zeroed
     // through its actual owner lane. PPC behavior is unchanged.
+    fp->mv.pk.speciallw.x0_source_word = 0;
     fp->mv.pk.speciallw.x0 = NULL;
     Fighter_ChangeMotionState(gobj, 363, 0, 0.0f, 1.0f, 0.0f, 0);
     ftAnim_8006EBA4(gobj);

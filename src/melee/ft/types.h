@@ -1849,6 +1849,10 @@ struct Fighter {
     /* fp+2338 */ IntVec2 x2338;
     /// @at{2340} @sz{AC}
     /* fp+2340 */ union Fighter_MotionVars {
+        // SendGamePostFrame reads this word as an integer. Subword
+        // fields occupy their PPC bit positions even on little-endian
+        // hosts, and native pointers live outside this word.
+        /* fp+2340 */ u32 msl_action_word;
         /* fp+2340 */ u8 _[0x23EC - 0x2340];
         /* fp+2340 */ union ftCaptain_MotionVars ca, gn;
         /* fp+2340 */ union ftCommon_MotionVars co;

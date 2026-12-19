@@ -123,6 +123,7 @@ static inline void inlineB2(Fighter_GObj* gobj, Fighter_GObj* thrower_gobj,
     Fighter* fp = GET_FIGHTER(gobj);
     HSD_JObj* jobj = GET_JOBJ(gobj);
     fp->facing_dir = -GET_FIGHTER(thrower_gobj)->facing_dir;
+    fp->mv.co.thrownkirby.x0_lane = 0;
     fp->mv.co.thrownkirby.thrower_gobj = thrower_gobj;
     fp->mv.co.thrownkirby.x8 = 0.0f;
     fp->mv.co.thrownkirby.x4 =

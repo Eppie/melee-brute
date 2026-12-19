@@ -99,19 +99,23 @@ void fn_800D2890(Fighter_GObj* gobj, int ms_id)
 {
     Fighter* fp = GET_FIGHTER(gobj);
     if (fp->kind == FTKIND_PEACH && ms_id == 0x172) {
-        fp->mv.co.unk_800D2890.x0 = ftCo_800968C8;
+        fp->mv.co.mushroom.x0_lane = 0x800968C8;
+        fp->mv.co.mushroom.x0 = ftCo_800968C8;
         return;
     }
     switch (ms_id) {
     case ftCo_MS_FallAerial:
-        fp->mv.co.unk_800D2890.x0 = ftCo_FallAerial_Enter;
+        fp->mv.co.mushroom.x0_lane = 0x800CCDA8;
+        fp->mv.co.mushroom.x0 = ftCo_FallAerial_Enter;
         return;
     case ftCo_MS_FallSpecial:
     case ftCo_MS_ItemParasolFallSpecial:
-        fp->mv.co.unk_800D2890.x0 = ftCo_800968C8;
+        fp->mv.co.mushroom.x0_lane = 0x800968C8;
+        fp->mv.co.mushroom.x0 = ftCo_800968C8;
         return;
     default:
-        fp->mv.co.unk_800D2890.x0 = ftCo_Fall_Enter;
+        fp->mv.co.mushroom.x0_lane = 0x800CC730;
+        fp->mv.co.mushroom.x0 = ftCo_Fall_Enter;
         return;
     }
 }

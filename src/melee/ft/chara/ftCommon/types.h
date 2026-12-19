@@ -318,7 +318,7 @@ union ftCommon_MotionVars {
         /* fp+236C */ Vec3 scale;
     } capturekirby;
     struct {
-        /* fp+2340 */ Fighter_GObj* thrower_gobj;
+        /* fp+2340 */ u32 x0_lane;
         /* fp+2344 */ float x4;
         /* fp+2348 */ float x8;
         /* fp+234C */ float xC;
@@ -339,6 +339,7 @@ union ftCommon_MotionVars {
         };
         /* fp+235C */ Vec3 scale;
         /* fp+2368 */ ftCollisionBox coll_box;
+        Fighter_GObj* thrower_gobj;
     } thrownkirby;
     struct {
         /* fp+2340 */ int x0;
@@ -376,11 +377,12 @@ union ftCommon_MotionVars {
         /* fp+2348 */ float x8;
     } hammerkneebend;
     struct {
-        /* fp+2340 */ UNK_T x0;
+        /* fp+2340 */ u32 x0;
         /* fp+2344 */ float x4;
     } hammerlanding;
     struct {
-        /* fp+2340 */ Item_GObj* x0;
+        /* fp+2340 */ u32 x0_lane;
+        Item_GObj* x0;
     } captureleadead;
     struct {
         /* fp+2340 */ int x0;
@@ -399,22 +401,24 @@ union ftCommon_MotionVars {
         /* fp+236C */ ftCollisionBox x2C;
     } entry;
     struct {
-        /* fp+2340 */ Item_GObj* x0;
+        /* fp+2340 */ u32 x0_lane;
         /* fp+2344 */ int x4;
+        Item_GObj* x0;
     } capturelikelike;
     struct {
-        /* fp+2340 */ HSD_GObjEvent x0;
-        /* fp+2344 */ HSD_GObjEvent x4;
+        // fn_800D2890 sets the callback consumed by all four mushroom
+        // actions. Keep its DOL address separate from the host callback.
+        /* fp+2340 */ u32 x0_lane;
+        /* fp+2344 */ u32 x4_lane;
         /* fp+2348 */ int x8;
+        HSD_GObjEvent x0;
+        HSD_GObjEvent x4;
     } mushroom;
     struct {
         /* fp+2340 */ int x0;
         /* fp+2344 */ int x4;
         /* fp+2348 */ Item_GObj* x8;
     } barrel;
-    struct {
-        /* fp+2340 */ HSD_GObjEvent x0;
-    } unk_800D2890;
     struct {
         /* fp+2340 */ u8 pad_x0[0x6c - 0x40];
         /* fp+236C */ int x6C;
@@ -426,7 +430,7 @@ union ftCommon_MotionVars {
         /* fp+2370 */ int x70;
     } unk_800D34E0;
     struct {
-        /* fp+2340 */ void* x40;
+        /* fp+2340 */ u32 x40;
         /* fp+2344 */ u8 pad_x44[0x6c - 0x44];
         /* fp+236C */ int x6C;
         /* fp+2370 */ int x70;
