@@ -241,10 +241,8 @@ void lbVector_RotateAboutUnitAxis(Vec3* v, Vec3* axis, float angle)
     }
 }
 
-void lbVector_Rotate(Vec3* v, int axis, float angle)
+static inline void msl_lb_vector_rotate(Vec3* v, int axis, float s, float c)
 {
-    float s = lbVector_Sin(angle);
-    float c = lbVector_Cos(angle);
     float x;
     float y;
     float z;
@@ -272,6 +270,23 @@ void lbVector_Rotate(Vec3* v, int axis, float angle)
     v->x = x;
     v->y = y;
     v->z = z;
+}
+
+void lbVector_Rotate(Vec3* v, int axis, float angle)
+{
+    msl_lb_vector_rotate(v, axis, lbVector_Sin(angle), lbVector_Cos(angle));
+}
+
+void msl_lb_vector_rotate_xy4(Vec3 vectors[4], float pitch, float yaw)
+{
+    float sx = lbVector_Sin(pitch);
+    float cx = lbVector_Cos(pitch);
+    float sy = lbVector_Sin(yaw);
+    float cy = lbVector_Cos(yaw);
+    for (int i = 0; i < 4; i++) {
+        msl_lb_vector_rotate(&vectors[i], 1, sx, cx);
+        msl_lb_vector_rotate(&vectors[i], 2, sy, cy);
+    }
 }
 
 float dummy(void)

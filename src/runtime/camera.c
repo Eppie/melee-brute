@@ -305,13 +305,18 @@ static void headless_camera_build_view(Mtx view, Vec3* eye, float* fov,
         camera_up.z = camera_forward.z *
                       (-camera_forward.y / camera_up.y);
     }
-    // The descriptor stores roll rather than an explicit up vector. Preserve
-    // roll2upvec's nominally-identity rotation and second normalization: its
-    // paired-single signed-zero and rounding steps are part of the matrix
-    // consumed by PSMTXInverse.
+    // A zero roll leaves finite, nonzero components unchanged. Keep the
+    // paired-single rotation when it can affect zero signs, and always
+    // preserve the second normalization before PSMTXInverse.
     // refs/melee/src/sysdolphin/baselib/cobj.c::roll2upvec
-    PSMTXRotAxisRad(roll_rotation, &camera_forward, -0.0F);
-    PSMTXMultVecSR(roll_rotation, &camera_up, &rotated_up);
+    if (camera_up.x != 0.0F && camera_up.y != 0.0F && camera_up.z != 0.0F &&
+        __builtin_isfinite(camera_up.x) && __builtin_isfinite(camera_up.y) &&
+        __builtin_isfinite(camera_up.z)) {
+        rotated_up = camera_up;
+    } else {
+        PSMTXRotAxisRad(roll_rotation, &camera_forward, -0.0F);
+        PSMTXMultVecSR(roll_rotation, &camera_up, &rotated_up);
+    }
     PSVECNormalize(&rotated_up, &camera_up);
 
     // Exact release-SDK C_MTXLookAt operation order. VECNormalize and
@@ -320,7 +325,15 @@ static void headless_camera_build_view(Mtx view, Vec3* eye, float* fov,
     look.x = eye->x - interest.x;
     look.y = eye->y - interest.y;
     look.z = eye->z - interest.z;
-    PSVECNormalize(&look, &look);
+    // The two opposing differences have identical squared magnitudes.
+    // Keep signed-zero differences from the original subtraction.
+    if (__builtin_isfinite(camera_forward.z) && camera_forward.z != 0.0F) {
+        if (look.x != 0.0F) look.x = -camera_forward.x;
+        if (look.y != 0.0F) look.y = -camera_forward.y;
+        look.z = -camera_forward.z;
+    } else {
+        PSVECNormalize(&look, &look);
+    }
     PSVECCrossProduct(&camera_up, &look, &right);
     PSVECNormalize(&right, &right);
     PSVECCrossProduct(&look, &right, &up);
@@ -343,13 +356,11 @@ static void headless_camera_build_view(Mtx view, Vec3* eye, float* fov,
                      (eye->x * look.x + eye->y * look.y));
 }
 
-static bool headless_camera_point_on_screen(const Mtx view, float fov,
+static bool headless_camera_point_on_screen(const Mtx view, float cotangent,
                                             const Vec3* point)
 {
     Vec3 projected_point;
     Vec3 eye_point;
-    float angle;
-    float cotangent;
     float clip_x;
     float clip_y;
     float reciprocal_w;
@@ -388,9 +399,6 @@ static bool headless_camera_point_on_screen(const Mtx view, float fov,
         ((view[2][2] * projected_point.z) +
          ((view[2][0] * projected_point.x) +
           (view[2][1] * projected_point.y)));
-    angle = 0.5F * fov;
-    angle = angle * 0.017453293F;
-    cotangent = 1.0F / tanf(angle);
     clip_x = eye_point.x * (cotangent / 1.2173333F);
     clip_y = eye_point.y * cotangent;
     reciprocal_w = 1.0F / -eye_point.z;
@@ -409,6 +417,7 @@ void msl_camera_publish_match_visibility(Fighter_GObj* const* fighters,
     Vec3 eye;
     float fov;
     float deadup_fov;
+    float cotangent = 0.0f;
     bool view_ready = false;
     bool deadup_view_ready = false;
     int i;
@@ -444,11 +453,12 @@ void msl_camera_publish_match_visibility(Fighter_GObj* const* fighters,
         } else {
             if (!view_ready) {
                 headless_camera_build_view(view, &eye, &fov, false);
+                cotangent = 1.0F / tanf((0.5F * fov) * 0.017453293F);
                 view_ready = true;
             }
             point = &subject->x1C;
             fp->x221F_b0 =
-                !headless_camera_point_on_screen(view, fov, point);
+                !headless_camera_point_on_screen(view, cotangent, point);
         }
 
         // Offline retail DeadUpFall stores its visible trajectory in camera

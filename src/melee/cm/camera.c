@@ -809,15 +809,8 @@ void Camera_80029CF8(CameraBounds* bounds, CameraTransformState* transform)
     fov_d = __fmsubs(0.5f, fov_radians, pan_angle);
     HSD_ASSERTMSG(0x4FB, fov_d < (f32) M_PI_2, "fov_d<MTXDegToRad(90.0F)");
 
-    tan_fov_u = tanf(fov_u);
-    vert_frustum_dist =
-        (bounds->y_max - bounds->y_min) / (tan_fov_u + tanf(fov_d));
     Stage_GetCamBoundsBottomOffset();
     Stage_GetCamBoundsTopOffset();
-    vert_offset = vert_frustum_dist * tanf(pan_angle);
-    transform->target_interest.y =
-        vert_offset +
-        __fnmsubs(vert_frustum_dist, tan_fov_u, bounds->y_max);
     Stage_UnkSetVec3TCam_Offset(&scroll_offset2);
     mid_x = 0.5f * (bounds->x_min + bounds->x_max);
     {
@@ -839,15 +832,32 @@ void Camera_80029CF8(CameraBounds* bounds, CameraTransformState* transform)
     fov_l = __fmadds(0.5f, fov_radians, pan_angle);
     HSD_ASSERTMSG(0x509, fov_l < (f32) M_PI_2, "fov_l<MTXDegToRad(90.0F)");
 
-    tan_fov_r_aspect = cm_803BCB64.aspect * tanf(fov_r);
+    // The vertical and horizontal bounds use independent angles. The
+    // stage lookups above only read stage_info, so defer the vertical
+    // result until all six angles are available.
+    const float angles[6] = { fov_u, fov_d, pitch_angle, fov_r, fov_l, pan_angle };
+    float tangents[6];
+#ifdef MSL_CORE_NATIVE
+    msl_tanf6(angles, tangents);
+#else
+    for (int i = 0; i < 6; ++i) tangents[i] = tanf(angles[i]);
+#endif
+    tan_fov_u = tangents[0];
+    vert_frustum_dist =
+        (bounds->y_max - bounds->y_min) / (tan_fov_u + tangents[1]);
+    vert_offset = vert_frustum_dist * tangents[2];
+    transform->target_interest.y =
+        vert_offset +
+        __fnmsubs(vert_frustum_dist, tan_fov_u, bounds->y_max);
+    tan_fov_r_aspect = cm_803BCB64.aspect * tangents[3];
     {
-        f32 tan_fov_l = cm_803BCB64.aspect * tanf(fov_l);
+        f32 tan_fov_l = cm_803BCB64.aspect * tangents[4];
         horiz_frustum_dist =
             (bounds->x_max - bounds->x_min) / (tan_fov_r_aspect + tan_fov_l);
     }
     Stage_GetCamBoundsLeftOffset();
     Stage_GetCamBoundsRightOffset();
-    horiz_offset = cm_803BCB64.aspect * (horiz_frustum_dist * tanf(pan_angle));
+    horiz_offset = cm_803BCB64.aspect * (horiz_frustum_dist * tangents[5]);
     transform->target_interest.x =
         __fnmsubs(horiz_frustum_dist, tan_fov_r_aspect, bounds->x_max) -
         horiz_offset;
@@ -1047,10 +1057,37 @@ void Camera_8002A4AC(HSD_GObj* gobj)
     }
 }
 
+// The four initial rays in Camera_8002A768 depend only on half_fov and
+// the fixed Match camera aspect. Form them with the original lbVector
+// operations, including both signs of its cosine approximation.
+static void msl_camera_rays(Vec3 rays[4], float half_fov)
+{
+#ifdef MSL_CORE_HOSTED
+    MslSourceCameraState* cam = &msl_core_source_match_state()->camera;
+    if (half_fov > 0.0f && cam->half_fov == half_fov) {
+        for (int i = 0; i < 4; i++) {
+            rays[i] = cam->frustum[i];
+        }
+        return;
+    }
+    cam->half_fov = half_fov;
+#endif
+    for (int i = 0; i < 4; i++) {
+        rays[i] = cm_WorldForward;
+        lbVector_Rotate(&rays[i], 1, i & 2 ? -half_fov : half_fov);
+        lbVector_Rotate(&rays[i], 2, i & 1 ? -half_fov : half_fov);
+        rays[i].x *= cm_803BCB64.aspect;
+        lbVector_Normalize(&rays[i]);
+#ifdef MSL_CORE_HOSTED
+        cam->frustum[i] = rays[i];
+#endif
+    }
+}
+
 void Camera_8002A768(CameraTransformState* transform, s32 arg1)
 {
     Vec3 dist;
-    Vec3 forward;
+    Vec3 rays[4];
     Vec3 top_left;
     Vec3 top_right;
     Vec3 bottom_right;
@@ -1069,19 +1106,14 @@ void Camera_8002A768(CameraTransformState* transform, s32 arg1)
 
     var_r30 = var_r31 = 0;
     half_fov = 0.5f * (deg_to_rad * transform->target_fov);
-    forward = cm_WorldForward;
+    msl_camera_rays(rays, half_fov);
     lbVector_Diff(&transform->target_interest, &transform->target_position,
                   &dist);
     lbVector_Normalize(&dist);
     pitch_angle = atan2f(dist.y, -dist.z);
     temp_f0 = atan2f(-dist.x, -dist.z);
-    top_left = top_right = bottom_right = bottom_left = forward;
-    lbVector_Rotate(&top_left, 1, half_fov);
-    lbVector_Rotate(&top_left, 2, half_fov);
-    top_left.x *= cm_803BCB64.aspect;
-    lbVector_Normalize(&top_left);
-    lbVector_Rotate(&top_left, 1, pitch_angle);
-    lbVector_Rotate(&top_left, 2, temp_f0);
+    msl_lb_vector_rotate_xy4(rays, pitch_angle, temp_f0);
+    top_left = rays[0];
     if (top_left.z < -0.001f) {
         temp_f1 = -transform->target_position.z / top_left.z;
         top_left.x *= temp_f1;
@@ -1091,12 +1123,7 @@ void Camera_8002A768(CameraTransformState* transform, s32 arg1)
     } else {
         var_r30 |= 1;
     }
-    lbVector_Rotate(&top_right, 1, half_fov);
-    lbVector_Rotate(&top_right, 2, -half_fov);
-    top_right.x *= cm_803BCB64.aspect;
-    lbVector_Normalize(&top_right);
-    lbVector_Rotate(&top_right, 1, pitch_angle);
-    lbVector_Rotate(&top_right, 2, temp_f0);
+    top_right = rays[1];
     if (top_right.z < -0.001f) {
         temp_f1 = -transform->target_position.z / top_right.z;
         top_right.x *= temp_f1;
@@ -1106,12 +1133,7 @@ void Camera_8002A768(CameraTransformState* transform, s32 arg1)
     } else {
         var_r30 |= 2;
     }
-    lbVector_Rotate(&bottom_right, 1, -half_fov);
-    lbVector_Rotate(&bottom_right, 2, half_fov);
-    bottom_right.x *= cm_803BCB64.aspect;
-    lbVector_Normalize(&bottom_right);
-    lbVector_Rotate(&bottom_right, 1, pitch_angle);
-    lbVector_Rotate(&bottom_right, 2, temp_f0);
+    bottom_right = rays[2];
     if (bottom_right.z < -0.001f) {
         temp_f1 = -transform->target_position.z / bottom_right.z;
         bottom_right.x *= temp_f1;
@@ -1121,12 +1143,7 @@ void Camera_8002A768(CameraTransformState* transform, s32 arg1)
     } else {
         var_r30 |= 4;
     }
-    lbVector_Rotate(&bottom_left, 1, -half_fov);
-    lbVector_Rotate(&bottom_left, 2, -half_fov);
-    bottom_left.x *= cm_803BCB64.aspect;
-    lbVector_Normalize(&bottom_left);
-    lbVector_Rotate(&bottom_left, 1, pitch_angle);
-    lbVector_Rotate(&bottom_left, 2, temp_f0);
+    bottom_left = rays[3];
     if (bottom_left.z < -0.001f) {
         temp_f1 = -transform->target_position.z / bottom_left.z;
         bottom_left.x *= temp_f1;

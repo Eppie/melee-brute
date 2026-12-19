@@ -27,6 +27,7 @@ static float lbVector_Cos(float angle);
 
 void lbVector_RotateAboutUnitAxis(Vec3* v, Vec3* axis, float angle);
 void lbVector_Rotate(Vec3* v, int axis, float angle);
+void msl_lb_vector_rotate_xy4(Vec3 vectors[4], float pitch, float yaw);
 
 float dummy(void);
 void lbVector_Mirror(Vec3* a, Vec3* b);

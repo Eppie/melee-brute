@@ -83,6 +83,8 @@ typedef struct MslSourceCameraState {
     CmSubject* first_subject;
     CmSubject* last_subject;
     HSD_CObj* cobj;
+    float half_fov;
+    Vec3 frustum[4];
 } MslSourceCameraState;
 
 typedef struct MslMpCollState {
