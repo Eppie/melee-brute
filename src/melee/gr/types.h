@@ -17,6 +17,9 @@
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 #include <melee/lb/types.h>
+#ifdef MSL_CORE_HOSTED
+#include <baselib/aobj.h>
+#endif
 
 typedef struct StageBlastZone {
     f32 left;   // 0x74
@@ -1063,6 +1066,9 @@ struct grRCruise_VanishEntry {
     /* 0x00 */ s16 x00;
     /* 0x02 */ u8 pad_02[2];
     /* 0x04 */ HSD_JObj* jobj;
+#ifdef MSL_CORE_HOSTED
+    HSD_AObj material_anim;
+#endif
 };
 
 struct grRCruise_VanishDesc {

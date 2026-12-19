@@ -37,6 +37,7 @@
 #include <baselib/gobjgxlink.h>
 #include <baselib/gobjproc.h>
 #include <baselib/jobj.h>
+#include <baselib/mobj.h>
 #include <baselib/random.h>
 #include <MSL/math_ppc.h>
 #include <MSL/trigf.h>
@@ -1070,6 +1071,47 @@ void grRCruise_80201410(Ground_GObj* gobj)
     }
 }
 
+// grAnime_801C83D0 waits for the first material AObj before the platform
+// can change collision state. Headless joints have no DObjs. Run that clock
+// without the rendering tracks, in the same match-owned entry as the phase.
+static void msl_cruise_start_fade(Ground_GObj* gobj, int i, int motion)
+{
+    int joint = lbl_803E5014[i].x00;
+#ifdef MSL_CORE_HOSTED
+    Ground* gp = GET_GROUND(gobj);
+    int map = gp->map_id;
+    UnkArchiveStruct* archive = grDatFiles_801C6330(map);
+    HSD_MatAnimJoint** anims = archive->unk4->unk8[map].unk8;
+    HSD_MatAnimJoint* mj = &anims[motion][joint];
+    HSD_AObj* anim = &gp->gv.rcruise.vanish[i].material_anim;
+    HSD_AObjDesc* desc;
+
+    // GrRc's grouped platform has its first material on the first child.
+    if (mj->matanim == NULL) {
+        mj = mj->child;
+    }
+    HSD_ASSERT(0, mj && mj->matanim && mj->matanim->aobjdesc);
+    desc = mj->matanim->aobjdesc;
+    *anim = (HSD_AObj) { .flags = desc->flags, .end_frame = desc->end_frame,
+                         .framerate = 1.0f };
+    HSD_AObjReqAnim(anim, 0.0f);
+#else
+    grAnime_801C7FF8(gobj, joint, 2, motion, 0.0f, 1.0f);
+#endif
+}
+
+static bool msl_cruise_fade_done(Ground_GObj* gobj, int i)
+{
+#ifdef MSL_CORE_HOSTED
+    Ground* gp = GET_GROUND(gobj);
+    HSD_AObj* anim = &gp->gv.rcruise.vanish[i].material_anim;
+    HSD_AObjInterpretAnim(anim, NULL, NULL);
+    return (HSD_AObjGetFlags(anim) & AOBJ_NO_ANIM) != 0;
+#else
+    return grAnime_801C83D0(gobj, lbl_803E5014[i].x00, 2);
+#endif
+}
+
 void grRCruise_80201588(Ground_GObj* gobj)
 {
     Point3d pos;
@@ -1087,14 +1129,14 @@ void grRCruise_80201588(Ground_GObj* gobj)
             lb_8000B1CC(gp->gv.rcruise.vanish[i].jobj, NULL, &pos);
             if (Camera_8003118C(&pos, -20.0f) != 0) {
                 gp->gv.rcruise.vanish[i].x00 = 1;
-                grAnime_801C7FF8(gobj, lbl_803E5014[i].x00, 2, 2, 0.0f, 1.0f);
+                msl_cruise_start_fade(gobj, i, 2);
                 mpJointListAdd(lbl_803E5014[i].x02);
                 mpLib_80055E9C(lbl_803E5014[i].x02);
                 mpLib_80057424(lbl_803E5014[i].x02);
             }
             break;
         case 1:
-            if (grAnime_801C83D0(gobj, lbl_803E5014[i].x00, 2) != 0) {
+            if (msl_cruise_fade_done(gobj, i)) {
                 gp->gv.rcruise.vanish[i].x00 = 2;
                 set_hidden_a(i);
             }
@@ -1103,12 +1145,12 @@ void grRCruise_80201588(Ground_GObj* gobj)
             lb_8000B1CC(gp->gv.rcruise.vanish[i].jobj, NULL, &pos);
             if (Camera_8003118C(&pos, -20.0f) == 0) {
                 gp->gv.rcruise.vanish[i].x00 = 3;
-                grAnime_801C7FF8(gobj, lbl_803E5014[i].x00, 2, 3, 0.0f, 1.0f);
+                msl_cruise_start_fade(gobj, i, 3);
                 set_hidden_b(i);
             }
             break;
         case 3:
-            if (grAnime_801C83D0(gobj, lbl_803E5014[i].x00, 2) != 0) {
+            if (msl_cruise_fade_done(gobj, i)) {
                 int j;
                 gp->gv.rcruise.vanish[i].x00 = 0;
                 grAnime_801C7FF8(gobj, lbl_803E5014[i].x00, 2, 1, 0.0f, 1.0f);
