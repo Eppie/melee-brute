@@ -29,6 +29,7 @@ lbAudioAx_8002500C	audio exclusion	reachable	zero audio handle	AX playback resul
 lbAudioAx_80025038	audio exclusion	reachable	zero audio handle	AX playback result is consumed only by excluded audio owners
 lbAudioAx_80026510	audio exclusion	reachable	zero audio handle	AX playback result is consumed only by excluded audio owners
 lbAudioAx_800265C4	audio exclusion	reachable	zero audio handle	AX playback result is consumed only by excluded audio owners
+lbAudioAx_80024B58	audio exclusion	reachable	no-op	Ground_801C5630 only adjusts a running stage sound
 lbAudioAx_800236B8	audio exclusion	reachable	zero audio handle	AX playback result is consumed only by excluded audio owners
 ifStatus_802F69C0	presentation/audio exclusion	reachable	no-op	render/audio/particle-bank lifetime only; gameplay effect RNG is retained by runtime/effects.c
 ifStatus_802F6AF8	presentation/audio exclusion	reachable	no-op	render/audio/particle-bank lifetime only; gameplay effect RNG is retained by runtime/effects.c
@@ -271,7 +272,6 @@ HSD_LObjGetNbActive	renderer/platform exclusion	unreachable	named abort	GX/light
 HSD_LObjSetup	renderer/platform exclusion	unreachable	named abort	GX/light/display callback is retained only for link closure and is not scheduled headlessly
 _HSD_mkEnvelopeModelNodeMtx	renderer/platform exclusion	unreachable	named abort	GX/light/display callback is retained only for link closure and is not scheduled headlessly
 HSD_ByteCodeEval	renderer/platform exclusion	unreachable	named abort	GX/light/display callback is retained only for link closure and is not scheduled headlessly
-grBigBlue_801EF844	source-gated outside-domain stage predicate	reachable every CPU-input frame	source-equivalent false; aborts if Big Blue loads	refs/melee/src/melee/gr/grbigblue.c; internal-stage-id gate makes it false on all supported stages
 grCastle_801CDF54	source-gated outside-domain stage predicate	reachable from CPU navigation	source-equivalent false; aborts if Peach's Castle loads	refs/melee/src/melee/gr/grcastle.c; internal-stage-id gate makes it false on all supported stages
 grCorneria_801E2D90	source-gated outside-domain stage predicate	reachable every CPU-input frame	source-equivalent false; aborts if Corneria loads	refs/melee/src/melee/gr/grcorneria.c; internal-stage-id gate makes it false on all supported stages
 grCorneria_801E2E50	source-gated outside-domain stage predicate	reachable every CPU-input frame	source-equivalent false; aborts if Corneria loads	refs/melee/src/melee/gr/grcorneria.c; internal-stage-id gate makes it false on all supported stages

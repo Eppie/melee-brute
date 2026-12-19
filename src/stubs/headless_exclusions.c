@@ -37,26 +37,19 @@ bool un_803224DC(s32 spawn_id, f32 pos_x, f32 kb_mag)
 }
 
 // The CPU input pass probes every walked floor line against the moving and
-// hazard line classes of Rainbow Cruise, Big Blue, Corneria, Venom, Great
+// hazard line classes of Rainbow Cruise, Corneria, Venom, Great
 // Bay, Hyrule Temple, Peach's Castle, and Inishie. Each source predicate
 // opens with an internal-stage-id gate and reports false everywhere else, so
 // on the supported stages these are source-equivalent constants. Abort if an
 // excluded stage ever reaches the hosted scheduler instead of guessing at
 // its joint tables.
-// refs/melee/src/melee/gr/{grbigblue.c,grcastle.c,grcorneria.c,grgreatbay.c,
+// refs/melee/src/melee/gr/{grcastle.c,grcorneria.c,grgreatbay.c,
 //     grinishie1.c,grrcruise.c,grvenom.c}
 static void msl_assert_supported_stage(InternalStageId id)
 {
     if (stage_info.internal_stage_id == id) {
         abort();
     }
-}
-
-bool grBigBlue_801EF844(enum_t line_id)
-{
-    (void) line_id;
-    msl_assert_supported_stage(BIGBLUE);
-    return false;
 }
 
 bool grCastle_801CDF54(Vec3* vec)
@@ -286,6 +279,12 @@ bool lbAudioAx_800264E4(void* data)
     // the handle remain in their canonical inactive state.
     // refs/melee/src/melee/lb/lbaudio_ax.c::lbAudioAx_800264E4
     return -1;
+}
+
+void lbAudioAx_80024B58(int id, int volume)
+{
+    (void) id;
+    (void) volume;
 }
 
 int lbAudioAx_800236B8(int arg0)

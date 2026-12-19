@@ -212,6 +212,8 @@ src/melee/ft/ftwalljump.c	src/melee/ft/ftwalljump.c	Matching	none	compiled direc
 src/melee/gm/gm_16F1.c	src/melee/gm/gm_16F1.c	NonMatching	none	compiled directly from canonical source by Makefile
 src/melee/gr/granime.c	src/melee/gr/granime.c	NonMatching	0039-hosted-stage-animation-search.patch	compiled directly from canonical source by Makefile; PPC setjmp early-exit adapted to a read-only hosted traversal by historical patch 0039-hosted-stage-animation-search.patch
 src/melee/gr/grbattle.c	src/melee/gr/grbattle.c	Matching	0038-stage-headless-ownership.patch	compiled directly from canonical source by Makefile; renderer/item-generator setup excluded by historical patch 0038-stage-headless-ownership.patch
+src/melee/gr/grbigblue.c	src/melee/gr/grbigblue.c	NonMatching	canonical-deltas	compiled Big Blue stage and vehicle callbacks
+src/melee/gr/grfzerocar.c	src/melee/gr/grfzerocar.c	NonMatching	canonical-deltas	compiled Big Blue stage and vehicle callbacks
 src/melee/gr/grdatfiles.c	src/melee/gr/grdatfiles.c	Matching	none	compiled directly from canonical source by Makefile
 src/melee/gr/grdynamicattr.c	src/melee/gr/grdynamicattr.c	Matching	none	compiled directly from canonical source by Makefile
 src/melee/gr/grlast.c	src/melee/gr/grlast.c	Matching	stage-lifecycle-completion	compiled source Final Destination actor controller; canonical stage command pointers and retail angular FMA boundaries retained

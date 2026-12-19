@@ -836,6 +836,7 @@ src/melee/gr/granime.c
 src/melee/gr/granime.h
 src/melee/gr/grbattle.c
 src/melee/gr/grbattle.h
+src/melee/gr/grbigblue.c
 src/melee/gr/grbigblue.h
 src/melee/gr/grcastle.h
 src/melee/gr/grcorneria.h
@@ -844,6 +845,8 @@ src/melee/gr/grdatfiles.h
 src/melee/gr/grdisplay.h
 src/melee/gr/grdynamicattr.c
 src/melee/gr/grdynamicattr.h
+src/melee/gr/grfzerocar.c
+src/melee/gr/grfzerocar.h
 src/melee/gr/grgarden.h
 src/melee/gr/grgreatbay.h
 src/melee/gr/grhomerun.h
