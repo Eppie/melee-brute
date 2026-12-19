@@ -149,8 +149,9 @@ typedef struct {
     s16 unk14;
     s16 unk16;
     u16 unk18;
-    u16 unk1A;
-    u32 unk1C;
+    s16 unk1A;
+    s16 unk1C;
+    s16 unk1E;
     f32 unk20;
     f32 unk24;
     f32 unk28;

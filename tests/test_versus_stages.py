@@ -92,3 +92,8 @@ def test_green_greens_wind_stops_at_the_duration_limit():
     fox, marth = _fox_marth_trace(msl.Stage.GREEN_GREENS, 1553)
     assert fox["pos_x"] == np.float32(34.76203918457031)
     assert marth["pos_x"] == np.float32(33.684120178222656)
+
+
+def test_mushroom_kingdom_brick_respawns_before_marths_attack():
+    _, marth = _fox_marth_trace(msl.Stage.MUSHROOM_KINGDOM, 555)
+    assert (marth["action_id"], marth["hitlag"]) == (68, 6)
