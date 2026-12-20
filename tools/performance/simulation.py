@@ -1,7 +1,8 @@
 """Time one native Melee match on one CPU, including the opening countdown.
 
-Build with make simulation-benchmark simulation-profile, or make simulation-fast
-simulation-fast-profile for --fast. Only msl_core_match_step
+Build with make simulation-benchmark simulation-profile, make simulation-fast
+simulation-fast-profile for --fast, or make simulation-sanitize for --sanitize.
+Only msl_core_match_step
 runs in the measured loop. The profiler and PC sampler use separate passes.
 """
 
@@ -138,11 +139,8 @@ def recording(folder):
 
 
 def execute(cases, runs, cpu, mode="speed", *, fast=False):
-    binary = (
-        (BUILD / "fast" if fast else BUILD)
-        / ("subsystem-profile" if mode == "profile" else "native-release")
-        / "simulation-bench"
-    )
+    directory = {"profile": "subsystem-profile", "sanitize": "sanitize"}.get(mode, "native-release")
+    binary = (BUILD / "fast" if fast else BUILD) / directory / "simulation-bench"
     cmd = ["taskset", "-c", str(cpu), str(binary), str(raw_dir())]
     if mode == "sample":
         cmd.append("--sample")
@@ -243,6 +241,7 @@ def main():
     parser.add_argument("--stage", nargs="+", choices=sim.Stage.__members__)
     parser.add_argument("--players", nargs=2, choices=sim.Character.__members__)
     parser.add_argument("--fast", action="store_true", help="use the Clang PGO build")
+    parser.add_argument("--sanitize", action="store_true", help="run with ASan and UBSan")
     parser.add_argument("--frozen-stadium", action="store_true")
     parser.add_argument("--neutral", action="store_true", help="hold both controllers neutral")
     parser.add_argument(
@@ -259,6 +258,8 @@ def main():
     )
     parser.add_argument("--json", type=Path, help="save the raw timings and profile")
     args = parser.parse_args()
+    if args.sanitize and (args.fast or args.profile or args.sample_runs):
+        parser.error("--sanitize requires the standalone diagnostic build")
     if not 1 <= args.runs < 2**32 - 1 or not 0 <= args.sample_runs < 2**32 - 1:
         parser.error("Use positive runs and a nonnegative sample count")
     if args.cpu not in os.sched_getaffinity(0):
@@ -310,7 +311,8 @@ def main():
         ]
     if (args.profile or args.sample_runs) and len(cases) != 1:
         parser.error("Profile one case at a time")
-    binary, lines = execute(cases, args.runs, args.cpu, fast=args.fast)
+    mode = "sanitize" if args.sanitize else "speed"
+    binary, lines = execute(cases, args.runs, args.cpu, mode, fast=args.fast)
     rows = timings(cases, args.runs, lines)
     report = dict(cpu=args.cpu, binary=str(binary), cases=rows)
     for row in sorted(rows, key=lambda r: -r["median_fps"])[:12]:

@@ -588,6 +588,17 @@ simulation-benchmark: SIM_COUNTERS=0
 simulation-profile: SIM_BUILD=$(SUBSYSTEM_PROFILE_BUILD)
 simulation-profile: SIM_COUNTERS=1
 
+# Exercise the ordinary callback paths on the same tapes as the speed runs.
+# Keep the sanitizer runtime and instrumented objects out of release builds.
+.PHONY: simulation-sanitize
+SANITIZERS := -fsanitize=address,undefined
+simulation-sanitize:
+	@$(MAKE) --no-print-directory -f "$(ROOT)/Makefile" \
+		NATIVE_BUILD="$(BUILD_ROOT)/sanitize" \
+		NATIVE_CFLAGS="$(NATIVE_CFLAGS) -O1 $(FMA_FLAGS) -fno-omit-frame-pointer $(SANITIZERS)" \
+		NATIVE_LINK_FLAGS="$(NATIVE_LINK_FLAGS) $(SANITIZERS) -fuse-ld=$(FAST_LLD)" \
+		"$(BUILD_ROOT)/sanitize/simulation-bench"
+
 .PHONY: simulation-fast simulation-fast-profile native-fast python-fast fast-training
 # Reuse the profile while its training binary and input generator are unchanged.
 fast-training: data-check

@@ -117,6 +117,23 @@ Until steps 1-4 are green on the host, do not record aggregate identities or out
   is separate, and a stale `melee-core-ppc` reproduces pre-fix behavior long after a native fix
   lands.
 
+## Checking native code with Clang
+
+Clang builds show missing-return warnings. To check a controller tape with
+AddressSanitizer and UndefinedBehaviorSanitizer, use the separate diagnostic
+runner. It needs game data, Clang 20 with its sanitizer runtimes and `lld-20`.
+
+```sh
+make -j8 simulation-sanitize
+.venv/bin/python -m tools.performance.simulation --sanitize --runs 1 --frames 1800 \
+  --stage MUSHROOM_KINGDOM_II --players MARIO FALCON --seed 193847
+```
+
+Diagnostics go to stderr. UBSan normally reports errors and continues.
+Set `UBSAN_OPTIONS=halt_on_error=1` to stop at the first report. These
+checks cover the executed paths. Use replay comparisons to verify output
+and uninstrumented builds for speed measurements.
+
 ## Benchmarks are host-pinned
 
 [`performance/BASELINE.md`](performance/BASELINE.md) records the current provenance host and the pinned `benchmark-9950x3d-*` targets. Absolute FPS from
