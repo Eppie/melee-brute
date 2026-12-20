@@ -49,16 +49,19 @@ make validator
 
 ## Toolchain pins the bit-exact gate depends on
 
-- **CI pins `ubuntu-24.04` for gcc-13** and says so because the replay gate asserts bit-exactness.
-  The Makefile only defaults `HOST_CC ?= gcc`. If a host's default compiler is not gcc-13, build
-  with `HOST_CC=gcc-13` until a newer GCC has been shown lock-clean over the full aggregate.
+- On Linux x86-64 the TAS branch defaults to `clang-20` for native builds, the Python library
+  and replay checks. Clang keeps contraction off for `MSL/trigf.o` to preserve quadrant rounding.
+  The `*-fast` targets use ThinLTO, `lld-20` and `llvm-profdata-20` to train on controller inputs.
+  They need extracted data. Ordinary builds work without a training run.
+- **CI pins `ubuntu-24.04` and `HOST_CC=gcc-13` for certified replay locks.** To reproduce
+  that configuration locally, export `HOST_CC=gcc-13` before building and validating.
   Measured 2026-08-04: gcc 15.2 (Ubuntu 25.10) reproduces the full aggregate bit-exactly against
   the same locks as a gcc-13.4 build of the same tree. When the distro no longer packages gcc-13,
   `apt-get download` + `dpkg-deb -x` into `build/host-gcc13/` with a `-B` wrapper script gives the
   pinned compiler without root (see `build/host-gcc13/gcc13.sh` on the certified host).
-- The gate build is `-O0 -ffp-contract=off`; only `MSL/trigf.o` and `runtime/math.o` compile at
+- The GNU gate build is `-O0 -ffp-contract=off`. Only `MSL/trigf.o` and `runtime/math.o` compile at
   `-O2 -ffp-contract=fast` with `-mfma`, which is why the profile is x86-64 in practice.
-- The **release** profile compiles every file at `-O2` or above with link-time optimization, and
+- The **GNU release** profile compiles every file at `-O2` or above with link-time optimization, and
   adds `-march=native -mtune=native` (`RELEASE_ARCH_FLAGS`) to the listed owners, so that binary is
   CPU-specific. Contraction stays off, so output is expected to be identical; confirm it once per
   host with `make validation-release-supported-domain` rather than assuming it.
@@ -68,7 +71,7 @@ make validator
   showed above `-O0`. `RELEASE_SOURCE_FLAGS` keeps out-of-bounds reads, signed wraparound and null
   checks as written; `ftPe_SpecialLw.c::pickVeg` reads one entry past its table and crashed without
   it. Code the replays do not reach can hold more of the same, which is why these are global.
-- `make release-profile` plays the aggregate on an instrumented runner (about 40 s on 12 workers);
+- With `HOST_CC=gcc-13` exported, `make release-profile` plays the aggregate on an instrumented runner (about 40 s on 12 workers).
   `RELEASE_PGO=use` on `native-release`, `python-release` or
   `validation-release-supported-domain` then builds with those counts. Measured 2026-11-17 on a
   Ryzen 9 5950X, gcc 13.3, all 524 recordings exact against the committed locks in each case:

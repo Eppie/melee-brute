@@ -37,13 +37,22 @@ QEMU := $(TOOLCHAIN_ROOT)/usr/bin/qemu-ppc-static
 SYSROOT := $(TOOLCHAIN_ROOT)
 QEMU_SYSROOT := $(TOOLCHAIN_ROOT)/usr/powerpc-linux-gnu
 PY ?= $(ROOT)/.venv/bin/python
-HOST_CC ?= gcc
+FAST_CLANG ?= clang-20
 EMCC ?= emcc
 
 # Host portability. macOS cannot execute the Linux cross toolchain, has no
 # GNU ld (different link flags), and no coreutils timeout.
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
+ifeq ($(UNAME_S)-$(UNAME_M),Linux-x86_64)
+# The gcov reader and the legacy replay-count profiles use GCC's file format.
+ifneq ($(strip $(RELEASE_PGO) $(filter release-profile %-coverage,$(MAKECMDGOALS))),)
+export HOST_CC ?= gcc
+else
+HOST_CC ?= $(FAST_CLANG)
+endif
+endif
+HOST_CC ?= gcc
 HOST_TARGET_ARCH := $(UNAME_M)
 ifeq ($(UNAME_S),Darwin)
 CC := $(ROOT)/tools/build/ppc32_cc.sh
@@ -77,7 +86,7 @@ WASM_PROXY_COMPILE = "$(LLVM_CLANG)" --target=i386-unknown-linux-gnu \
 endif
 else
 TIMEOUT := timeout
-HOST_GNU := 1
+HOST_GNU := $(if $(findstring clang,$(notdir $(HOST_CC))),0,1)
 NATIVE_EXE_LINK_FLAGS := -no-pie -Wl,--gc-sections
 SHARED_LIB_LINK_FLAGS := -shared -Wl,--gc-sections -Wl,-Bsymbolic -Wl,-z,defs
 PY_EXT_LINK_FLAGS :=
@@ -325,8 +334,14 @@ CFLAGS := \
 HOSTED_LEGACY_CFLAGS := \
 	-Werror=implicit-function-declaration -Wno-int-conversion \
 	-Wno-incompatible-pointer-types
-NATIVE_CFLAGS = $(CFLAGS) $(HOST_ARCH_FLAGS) -fno-pie \
-	$(HOSTED_LEGACY_CFLAGS)
+NATIVE_COMMON_CFLAGS := $(CFLAGS) $(HOSTED_LEGACY_CFLAGS)
+ifeq ($(HOST_GNU),0)
+# Keep missing returns visible even in the largely unmodified game sources.
+NATIVE_COMMON_CFLAGS := $(filter-out -w,$(CFLAGS)) -Wno-everything -Wreturn-type \
+	$(HOSTED_LEGACY_CFLAGS) -Wno-error=incompatible-function-pointer-types \
+	-Wno-error=implicit-int -Wno-error=deprecated-non-prototype
+endif
+NATIVE_CFLAGS = $(NATIVE_COMMON_CFLAGS) $(HOST_ARCH_FLAGS) -fno-pie
 NATIVE_LINK_FLAGS ?=
 # Native release optimizes the whole source closure, across files at link
 # time. The audited lists below keep the levels measured for single owners.
@@ -365,10 +380,9 @@ RELEASE_PGO_FLAGS := -fprofile-use -fprofile-dir=$(RELEASE_PROFILE_COUNTS) \
 	-Wno-error=coverage-mismatch
 endif
 RELEASE_LINK_FLAGS += $(RELEASE_PGO_FLAGS)
-# Opt-in host-local Clang/ThinLTO build. Keep the certified GNU build,
+# Host-local Clang/ThinLTO build. Keep the certified GNU build,
 # the training executable and the uninstrumented targets in separate trees.
 FAST_ROOT ?= $(ROOT)/build/melee_core/fast
-FAST_CLANG ?= clang-20
 FAST_LLD ?= lld-20
 FAST_PROFDATA ?= llvm-profdata-20
 FAST_PROFILE := $(FAST_ROOT)/training.profdata
@@ -376,9 +390,7 @@ FAST_TRAINER := $(FAST_ROOT)/train/native-release/simulation-bench
 FAST_MAKE_FLAGS = HOST_CC="$(FAST_CLANG)" HOST_GNU=0 FAST_ROOT="$(FAST_ROOT)" \
 	RELEASE_LTO=1 RELEASE_LTO_FLAGS=-flto=thin
 ifneq ($(MSL_FAST_PHASE),)
-RELEASE_OPT := -O3 $(RELEASE_ARCH_FLAGS) -mllvm -vp-counters-per-site=96 \
-	-Wno-error=incompatible-function-pointer-types -Wno-error=implicit-int \
-	-Wno-error=deprecated-non-prototype -Wno-error=incompatible-pointer-types
+RELEASE_OPT := -O3 $(RELEASE_ARCH_FLAGS) -mllvm -vp-counters-per-site=96
 ifeq ($(MSL_FAST_PHASE),train)
 RELEASE_PGO_FLAGS := -fprofile-generate
 else
@@ -388,9 +400,9 @@ endif
 RELEASE_LINK_FLAGS := $(RELEASE_ARCH_FLAGS) -O3 -flto=thin -fuse-ld=$(FAST_LLD) \
 	-Wl,--thinlto-cache-dir=$(BUILD_ROOT)/cache -w $(RELEASE_PGO_FLAGS)
 endif
-NATIVE_RELEASE_CFLAGS := $(CFLAGS) $(RELEASE_OPT) -fno-pie -fomit-frame-pointer \
+NATIVE_RELEASE_CFLAGS := $(NATIVE_COMMON_CFLAGS) $(RELEASE_OPT) -fno-pie -fomit-frame-pointer \
 	-fcf-protection=none -fno-asynchronous-unwind-tables -fno-unwind-tables \
-	$(HOSTED_LEGACY_CFLAGS) $(HOST_ARCH_FLAGS) $(FMA_FLAGS) \
+	$(HOST_ARCH_FLAGS) $(FMA_FLAGS) \
 	$(RELEASE_MATH_FLAGS) $(RELEASE_SOURCE_FLAGS) $(RELEASE_LTO_FLAGS) \
 	$(RELEASE_PGO_FLAGS) -DMSL_NATIVE_INLINE_FMADDS
 NATIVE_BASE_CFLAGS := $(NATIVE_CFLAGS)
@@ -412,7 +424,7 @@ $(PPC_OBJ_DIR)/src/runtime/math.o: CFLAGS += -O2 -ffp-contract=fast -fno-builtin
 # rounding boundary. Cross-unit specialization of the hosted math and JObj
 # routines also changes replay results. Keep explicit PPC intrinsics intact.
 NATIVE_TRIG_CONTRACT := fast
-ifneq ($(MSL_FAST_PHASE),)
+ifeq ($(HOST_GNU),0)
 NATIVE_TRIG_CONTRACT := off
 $(NATIVE_OBJ_DIR)/src/runtime/math.o $(PYTHON_OBJ_DIR)/src/runtime/math.o \
 $(NATIVE_OBJ_DIR)/gameplay/sysdolphin/baselib/jobj.o \
@@ -497,7 +509,7 @@ $(patsubst $(NATIVE_OBJ_DIR)/%,$(PYTHON_OBJ_DIR)/%,$(NATIVE_RELEASE_OPT_OBJS)): 
 $(PYTHON_OBJ_DIR)/gameplay/MSL/trigf.o: override NATIVE_CFLAGS += $(RELEASE_ARCH_FLAGS)
 endif
 
-NATIVE_FLAGS_SIGNATURE := $(NATIVE_CPPFLAGS)|$(NATIVE_BASE_CFLAGS)|$(NATIVE_LINK_FLAGS)|$(NATIVE_RELEASE_PROFILE)|$(NATIVE_SUBSYSTEM_PROFILE)|$(NATIVE_RELEASE_O1_OBJS)|$(NATIVE_RELEASE_O2_OBJS)|$(NATIVE_RELEASE_OPT_OBJS)
+NATIVE_FLAGS_SIGNATURE := $(HOST_CC)|$(NATIVE_CPPFLAGS)|$(NATIVE_BASE_CFLAGS)|$(NATIVE_LINK_FLAGS)|$(NATIVE_RELEASE_PROFILE)|$(NATIVE_SUBSYSTEM_PROFILE)|$(NATIVE_RELEASE_O1_OBJS)|$(NATIVE_RELEASE_O2_OBJS)|$(NATIVE_RELEASE_OPT_OBJS)
 
 .PHONY: ppc-layout ppc-layout-check all bootstrap extract ppc native python-library native-release release-profile native-release-benchmark runtime-census large-batch-smoke benchmark-prepare benchmark-native subsystem-profile benchmark-9950x3d-vcache-256 benchmark-9950x3d-vcache-512 benchmark-9950x3d-frequency-256 benchmark-9950x3d-frequency-512 wasm wasm-smoke viewer-build viewer viewer-smoke viewer-production-smoke viewer-schema viewer-schema-check lifecycle-benchmark source-check validator validation-suite validation-coverage validation-differential validation-tape-coverage python-coverage validation-supported-domain validation-release-supported-domain clean toolchain data-check ppc-smoke native-smoke test test-full format-check slpz-convert FORCE
 

@@ -32,7 +32,7 @@ recorded workload also requires the local match directory containing
 `inputs.npy` and `config.json`.
 
 ```sh
-make -j16 simulation-benchmark
+make -j16 HOST_CC=gcc simulation-benchmark
 make -j16 simulation-fast python-fast
 stages=$(.venv/bin/python -c 'import melee_sim as sim; print(*(s.name for s in sim.Stage))')
 for mode in "" "--fast"; do
@@ -51,8 +51,8 @@ For the controller search, run these commands from a configured
 Search timing excludes startup, loading and export.
 
 ```sh
+make TAS_FAST=0 build
 make build
-make fast
 for mode in 0 1; do
   TAS_FAST=$mode taskset -c 0-30:2 ./tas generate --stage stadium --seed 12 \
     --matchup falcon-marth --threads 16 --budget fast --planner basic --playback raw
