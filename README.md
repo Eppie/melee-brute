@@ -5,9 +5,11 @@ Start there for setup, match generation and Slippi export. The app fetches
 a tested revision of this branch and builds it locally. You need your own
 NTSC 1.02 disc image for game data.
 
-On Linux x86-64, the TAS branch defaults to Clang 20 for native builds,
+On Linux x86-64, the TAS branch defaults to Clang for native builds,
 the Python library and replay checks. The app also uses ThinLTO and
-profile-guided optimization with `lld-20` and `llvm-profdata-20`. To build
+profile-guided optimization on Linux and macOS. The build uses the newest
+Clang on `PATH`, or Homebrew's `llvm` on macOS, with lld and llvm-profdata
+from the same install. Set `FAST_CLANG` to choose a different Clang. To build
 the simulator with GCC, set `HOST_CC=gcc` on the Make command line.
 
 This fork adds the other 23 Versus stages, replay hooks, checkpoint and search

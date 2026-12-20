@@ -37,7 +37,13 @@ QEMU := $(TOOLCHAIN_ROOT)/usr/bin/qemu-ppc-static
 SYSROOT := $(TOOLCHAIN_ROOT)
 QEMU_SYSROOT := $(TOOLCHAIN_ROOT)/usr/powerpc-linux-gnu
 PY ?= $(ROOT)/.venv/bin/python
-FAST_CLANG ?= clang-20
+# Any recent Clang works: the newest found on PATH (or Homebrew's llvm on
+# macOS), with lld and llvm-profdata from the same LLVM install. Set
+# FAST_CLANG to choose one; FAST_LLD and FAST_PROFDATA follow it.
+LLVM_TOOLCHAIN := $(ROOT)/tools/build/llvm_toolchain.sh
+ifeq ($(origin FAST_CLANG),undefined)
+FAST_CLANG := $(shell "$(LLVM_TOOLCHAIN)" clang)
+endif
 EMCC ?= emcc
 
 # Host portability. macOS cannot execute the Linux cross toolchain, has no
@@ -383,8 +389,14 @@ RELEASE_LINK_FLAGS += $(RELEASE_PGO_FLAGS)
 # Host-local Clang/ThinLTO build. Keep the certified GNU build,
 # the training executable and the uninstrumented targets in separate trees.
 FAST_ROOT ?= $(ROOT)/build/melee_core/fast
-FAST_LLD ?= lld-20
-FAST_PROFDATA ?= llvm-profdata-20
+# Empty FAST_LLD (Apple clang) links ThinLTO with the system ld64.
+ifeq ($(origin FAST_LLD),undefined)
+FAST_LLD = $(eval FAST_LLD := $$(shell "$(LLVM_TOOLCHAIN)" ld-path "$(FAST_CLANG)"))$(FAST_LLD)
+endif
+ifeq ($(origin FAST_PROFDATA),undefined)
+FAST_PROFDATA = $(eval FAST_PROFDATA := $$(shell "$(LLVM_TOOLCHAIN)" profdata "$(FAST_CLANG)"))$(FAST_PROFDATA)
+endif
+FAST_LD_FLAG = $(if $(FAST_LLD),--ld-path=$(FAST_LLD))
 FAST_PROFILE := $(FAST_ROOT)/training.profdata
 FAST_TRAINER := $(FAST_ROOT)/train/native-release/simulation-bench
 FAST_MAKE_FLAGS = HOST_CC="$(FAST_CLANG)" HOST_GNU=0 FAST_ROOT="$(FAST_ROOT)" \
@@ -402,7 +414,7 @@ FAST_LTO_CACHE_FLAG := -Wl,-cache_path_lto,$(BUILD_ROOT)/cache
 else
 FAST_LTO_CACHE_FLAG := -Wl,--thinlto-cache-dir=$(BUILD_ROOT)/cache
 endif
-RELEASE_LINK_FLAGS := $(RELEASE_ARCH_FLAGS) -O3 -flto=thin -fuse-ld=$(FAST_LLD) \
+RELEASE_LINK_FLAGS := $(RELEASE_ARCH_FLAGS) -O3 -flto=thin $(FAST_LD_FLAG) \
 	$(FAST_LTO_CACHE_FLAG) -w $(RELEASE_PGO_FLAGS)
 endif
 NATIVE_RELEASE_CFLAGS := $(NATIVE_COMMON_CFLAGS) $(RELEASE_OPT) -fno-pie -fomit-frame-pointer \
@@ -601,7 +613,7 @@ simulation-sanitize:
 	@$(MAKE) --no-print-directory -f "$(ROOT)/Makefile" \
 		NATIVE_BUILD="$(BUILD_ROOT)/sanitize" \
 		NATIVE_CFLAGS="$(NATIVE_CFLAGS) -O1 $(FMA_FLAGS) -fno-omit-frame-pointer $(SANITIZERS)" \
-		NATIVE_LINK_FLAGS="$(NATIVE_LINK_FLAGS) $(SANITIZERS) -fuse-ld=$(FAST_LLD)" \
+		NATIVE_LINK_FLAGS="$(NATIVE_LINK_FLAGS) $(SANITIZERS) $(FAST_LD_FLAG)" \
 		"$(BUILD_ROOT)/sanitize/simulation-bench"
 
 .PHONY: simulation-fast simulation-fast-profile native-fast python-fast fast-training

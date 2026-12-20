@@ -49,10 +49,12 @@ make validator
 
 ## Toolchain pins the bit-exact gate depends on
 
-- On Linux x86-64 the TAS branch defaults to `clang-20` for native builds, the Python library
+- On Linux x86-64 the TAS branch defaults to Clang for native builds, the Python library
   and replay checks. Clang keeps contraction off for `MSL/trigf.o` to preserve quadrant rounding.
-  The `*-fast` targets use ThinLTO, `lld-20` and `llvm-profdata-20` to train on controller inputs.
-  They need extracted data. Ordinary builds work without a training run.
+  `tools/build/llvm_toolchain.sh` picks the newest Clang on `PATH` (and Homebrew's `llvm` on
+  macOS), unless `FAST_CLANG` names one. The `*-fast` targets use ThinLTO and train on controller
+  inputs with the lld and llvm-profdata from the same LLVM install; Apple clang links with the
+  system linker instead. They need extracted data. Ordinary builds work without a training run.
 - **CI pins `ubuntu-24.04` and `HOST_CC=gcc-13` for certified replay locks.** To reproduce
   that configuration locally, export `HOST_CC=gcc-13` before building and validating.
   Measured 2026-08-04: gcc 15.2 (Ubuntu 25.10) reproduces the full aggregate bit-exactly against
@@ -121,7 +123,7 @@ Until steps 1-4 are green on the host, do not record aggregate identities or out
 
 Clang treats missing returns as errors. To check a controller tape with
 AddressSanitizer and UndefinedBehaviorSanitizer, use the separate diagnostic
-runner. It needs game data, Clang 20 with its sanitizer runtimes and `lld-20`.
+runner. It needs game data, Clang with its sanitizer runtimes and lld.
 
 ```sh
 make -j8 simulation-sanitize
