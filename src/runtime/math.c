@@ -8,10 +8,10 @@
 // Gameplay math projection of refs/melee/src/melee/lb/lbrefract.c:742-961.
 // The refraction renderer is excluded, but these global libm replacements are
 // called throughout fighter, item, stage, and collision source.
-#define SIGN_BIT (1 << 31)
+#define SIGN_BIT (1U << 31)
 #define BITWISE(f) (*(u32*) &(f))
 #define SIGNED_BITWISE(f) ((s32) BITWISE(f))
-#define GET_SIGN_BIT(f) (SIGNED_BITWISE(f) & SIGN_BIT)
+#define GET_SIGN_BIT(f) (BITWISE(f) & SIGN_BIT)
 #define BITWISE_PI_2 0x3FC90FDB
 
 extern float MSL_TrigF_80400770[], MSL_TrigF_80400774[];
@@ -248,7 +248,7 @@ float atanf(float x)
     const float* lookup_ptr;
     s32 lookup_index = -1;
     bool x_ge_ratio = false;
-    s32 sign_bit_x = BITWISE(x) & SIGN_BIT;
+    u32 sign_bit_x = BITWISE(x) & SIGN_BIT;
 
     BITWISE(x) &= ~SIGN_BIT;
 

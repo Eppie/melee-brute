@@ -1134,7 +1134,7 @@ static float parse_float(uint8_t** position, uint8_t fraction)
         *position += 1;
         break;
     case HSD_A_FRAC_S16:
-        numerator = ((int8_t) (*position)[1] << 8) | (*position)[0];
+        numerator = (int8_t) (*position)[1] * 256 + (*position)[0];
         *position += 2;
         break;
     case HSD_A_FRAC_U16:
