@@ -5,6 +5,7 @@
 #include "runtime/savestate.h"
 #include "runtime/context.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -1530,6 +1531,297 @@ MslCoreResult msl_core_brute_stats(const MslCoreBrute* brute,
     return MSL_CORE_OK;
 }
 
+
+// --- line search: single-player input lines toward a target action (a ledge grab)
+
+static void to_core_menu(const MslInput* menu, uint32_t menu_count,
+                         MslCoreInput* out)
+{
+    uint32_t k;
+    int player;
+    for (k = 0; k < menu_count; ++k) {
+        memset(&out[k], 0, sizeof(out[k]));
+        for (player = 0; player < MSL_CORE_MAX_PLAYERS; ++player) {
+            set_pad(&out[k].p[player], &menu[k].players[player], 1);
+        }
+    }
+}
+
+static const uint8_t* line_sort_base;
+static const uint16_t* line_sort_lengths;
+static uint32_t line_sort_stride;
+
+static int line_compare(const void* a, const void* b)
+{
+    uint32_t i = *(const uint32_t*) a;
+    uint32_t j = *(const uint32_t*) b;
+    const uint8_t* x = line_sort_base + (size_t) i * line_sort_stride;
+    const uint8_t* y = line_sort_base + (size_t) j * line_sort_stride;
+    uint32_t n = line_sort_lengths[i] < line_sort_lengths[j] ? line_sort_lengths[i]
+                                                             : line_sort_lengths[j];
+    int c = memcmp(x, y, n);
+    if (c != 0) {
+        return c;
+    }
+    return (int) line_sort_lengths[i] - (int) line_sort_lengths[j];
+}
+
+static uint32_t* sorted_lines(const uint8_t* lines, const uint16_t* lengths,
+                              uint32_t count, uint32_t stride)
+{
+    uint32_t* order = malloc((size_t) (count ? count : 1) * sizeof(*order));
+    uint32_t i;
+    if (order == NULL) {
+        return NULL;
+    }
+    for (i = 0; i < count; ++i) {
+        order[i] = i;
+    }
+    line_sort_base = lines;
+    line_sort_lengths = lengths;
+    line_sort_stride = stride;
+    qsort(order, count, sizeof(*order), line_compare);
+    return order;
+}
+
+typedef struct LinePlayer {
+    MslCoreBrute* brute;
+    const MslCoreInput* menu;
+    const MslLineParams* params;
+    uint32_t level;
+    uint32_t levels; // usable levels from `level`
+    uint8_t path[1024];
+    uint32_t played;  // path[0..played) is the state now; levels level..level+played saved
+    int32_t reached;  // frame the target was reached on the path, or -1
+    int32_t lost;     // frame the path was lost on, or -1
+} LinePlayer;
+
+static inline int line_target(const LinePlayer* lp, MslCoreLedgeLook* look)
+{
+    msl_core_match_ledge_look(lp->brute->match, (int) lp->params->player, look);
+    return look->action == (int32_t) lp->params->target_action;
+}
+
+// Brings the state to the end of `line` (at most `upto` inputs), reusing the shared prefix with the
+// path played before. Returns the frame the target was reached on (1-based), 0 if not, -1 if lost.
+static int play_line(LinePlayer* lp, const uint8_t* line, uint32_t upto)
+{
+    uint32_t c = 0;
+    MslCoreLedgeLook look;
+    while (c < lp->played && c < upto && line[c] == lp->path[c]) {
+        ++c;
+    }
+    if (lp->reached >= 0 && c >= (uint32_t) lp->reached) {
+        return lp->reached;
+    }
+    if (lp->lost >= 0 && c >= (uint32_t) lp->lost) {
+        return -1;
+    }
+    rollback(lp->brute, lp->level + c);
+    lp->played = c;
+    lp->reached = -1;
+    lp->lost = -1;
+    for (; c < upto && c + 1 < lp->levels; ++c) {
+        if (step(lp->brute, &lp->menu[line[c]]) != 0) {
+            return -1;
+        }
+        lp->path[c] = line[c];
+        lp->played = c + 1;
+        if (line_target(lp, &look)) {
+            lp->reached = (int32_t) c + 1;
+            return lp->reached;
+        }
+        if (look.y < lp->params->lose_below) {
+            lp->lost = (int32_t) c + 1;
+            return -1;
+        }
+        checkpoint(lp->brute, lp->level + c + 1);
+    }
+    return 0;
+}
+
+static int line_player_init(LinePlayer* lp, MslCoreBrute* brute, const MslCoreInput* menu,
+                            const MslLineParams* params, uint32_t level)
+{
+    if (level + 2 > brute->level_count) {
+        return 0;
+    }
+    lp->brute = brute;
+    lp->menu = menu;
+    lp->params = params;
+    lp->level = level;
+    lp->levels = brute->level_count - level;
+    if (lp->levels > sizeof(lp->path)) {
+        lp->levels = sizeof(lp->path);
+    }
+    lp->played = 0;
+    lp->reached = -1;
+    lp->lost = -1;
+    checkpoint(brute, level);
+    return 1;
+}
+
+MslCoreResult msl_core_brute_eval_lines(MslCoreBrute* brute, const MslInput* menu,
+                                        uint32_t menu_count, const uint8_t* lines,
+                                        const uint16_t* lengths, uint32_t count,
+                                        uint32_t stride, uint32_t cap,
+                                        const MslLineParams* params, uint32_t level,
+                                        int16_t* out_frame)
+{
+    MslCoreInput core_menu[256];
+    LinePlayer lp;
+    uint32_t* order;
+    uint32_t n;
+    if (brute == NULL || menu == NULL || lines == NULL || lengths == NULL ||
+        params == NULL || out_frame == NULL || menu_count == 0 || menu_count > 256)
+    {
+        return MSL_CORE_INVALID_ARGUMENT;
+    }
+    to_core_menu(menu, menu_count, core_menu);
+    if (!line_player_init(&lp, brute, core_menu, params, level)) {
+        return MSL_CORE_INVALID_ARGUMENT;
+    }
+    order = sorted_lines(lines, lengths, count, stride);
+    if (order == NULL) {
+        return MSL_CORE_OUT_OF_MEMORY;
+    }
+    for (n = 0; n < count; ++n) {
+        uint32_t i = order[n];
+        uint32_t len = lengths[i] < cap ? lengths[i] : cap;
+        int r = play_line(&lp, lines + (size_t) i * stride, len);
+        out_frame[i] = (int16_t) (r > 0 && (uint32_t) r <= len ? r : -1);
+    }
+    free(order);
+    rollback(brute, level);
+    return MSL_CORE_OK;
+}
+
+static inline int stick_zone(int v)
+{
+    int a = v < 0 ? -v : v;
+    int z = a < 23 ? 0 : a < 53 ? 1 : a < 64 ? 2 : 3;
+    return v < 0 ? -z : z;
+}
+
+static inline uint64_t key_mix(uint64_t h, int64_t v)
+{
+    return mix64(h ^ (uint64_t) v, 0x9E3779B97F4A7C15ULL);
+}
+
+static inline int64_t hundredths(float v)
+{
+    return (int64_t) llroundf(v * 100.0f);
+}
+
+MslCoreResult msl_core_brute_expand(MslCoreBrute* brute, const MslInput* menu,
+                                    uint32_t menu_count, const uint8_t* lines,
+                                    const uint16_t* lengths, uint32_t count,
+                                    uint32_t stride, uint32_t limit,
+                                    const MslLineParams* params, uint32_t level,
+                                    uint64_t* out_key, float* out_score,
+                                    uint8_t* out_status)
+{
+    MslCoreInput core_menu[256];
+    uint64_t input_class[256];
+    LinePlayer lp;
+    uint32_t* order;
+    uint32_t n, k;
+    if (brute == NULL || menu == NULL || lines == NULL || lengths == NULL ||
+        params == NULL || out_key == NULL || out_score == NULL || out_status == NULL ||
+        menu_count == 0 || menu_count > 256)
+    {
+        return MSL_CORE_INVALID_ARGUMENT;
+    }
+    to_core_menu(menu, menu_count, core_menu);
+    for (k = 0; k < menu_count; ++k) {
+        const MslInputPlayer* in = &menu[k].players[params->player];
+        input_class[k] = ((uint64_t) in->buttons << 16) ^
+                         ((uint64_t) (stick_zone(in->main_x) + 4) << 8) ^
+                         ((uint64_t) (stick_zone(in->main_y) + 4) << 4) ^ (uint64_t) (in->r > 42);
+    }
+    if (!line_player_init(&lp, brute, core_menu, params, level)) {
+        return MSL_CORE_INVALID_ARGUMENT;
+    }
+    order = sorted_lines(lines, lengths, count, stride);
+    if (order == NULL) {
+        return MSL_CORE_OUT_OF_MEMORY;
+    }
+    for (n = 0; n < count; ++n) {
+        uint32_t i = order[n];
+        uint32_t len = lengths[i];
+        int r = play_line(&lp, lines + (size_t) i * stride, len);
+        uint32_t child_level = lp.level + len;
+        if (r != 0 || lp.played != len || child_level + 1 >= brute->level_count) {
+            // the parent itself already ended (reached, lost, or out of levels): drop its children
+            for (k = 0; k < menu_count; ++k) {
+                out_status[(size_t) i * menu_count + k] = 0;
+            }
+            continue;
+        }
+        for (k = 0; k < menu_count; ++k) {
+            size_t o = (size_t) i * menu_count + k;
+            MslCoreLedgeLook look;
+            if (step(brute, &core_menu[k]) != 0) {
+                out_status[o] = 0;
+                rollback(brute, child_level);
+                continue;
+            }
+            msl_core_match_ledge_look(brute->match, (int) params->player, &look);
+            if (look.action == (int32_t) params->target_action) {
+                out_status[o] = 2;
+                out_key[o] = 0;
+                out_score[o] = 0.0f;
+            } else if (look.y < params->lose_below) {
+                out_status[o] = 0;
+            } else {
+                float dx = look.x - params->ledge_x;
+                float adx = dx < 0 ? -dx : dx;
+                float need = (adx - params->reach) / params->vmax;
+                uint32_t depth = len + 1;
+                int lb = need > 1.0f ? (int) ceilf(need) : 1;
+                if (depth + (uint32_t) lb > limit) {
+                    out_status[o] = 0;
+                } else {
+                    // inside: positive toward the stage from the ledge
+                    float inside = params->facing_sign > 0 ? dx : -dx;
+                    float sc = (inside > 0 ? inside : 0) / 1.8f;
+                    float over = -inside - 4.0f;
+                    float above = look.y - (params->ledge_y - 8.0f);
+                    int facing_ok = params->facing_sign > 0 ? look.facing_right : !look.facing_right;
+                    uint64_t h = 0x243F6A8885A308D3ULL;
+                    sc += over > 0 ? over : 0;
+                    sc += look.on_ground ? 3.0f : 0.0f;
+                    sc += above > 0 ? above / 2.5f : 0;
+                    if (!look.on_ground && !facing_ok) {
+                        sc += 4.0f;
+                    }
+                    h = key_mix(h, look.action);
+                    h = key_mix(h, look.frame);
+                    h = key_mix(h, hundredths(look.x));
+                    h = key_mix(h, hundredths(look.y));
+                    h = key_mix(h, hundredths(look.vx_air));
+                    h = key_mix(h, hundredths(look.vx_ground));
+                    h = key_mix(h, hundredths(look.vy));
+                    h = key_mix(h, look.facing_right);
+                    h = key_mix(h, look.on_ground);
+                    h = key_mix(h, look.jumps);
+                    h = key_mix(h, look.hitlag);
+                    h = key_mix(h, (int64_t) input_class[k]);
+                    out_status[o] = 1;
+                    out_key[o] = h;
+                    out_score[o] = sc;
+                }
+            }
+            rollback(brute, child_level);
+        }
+    }
+    free(order);
+    rollback(brute, level);
+    lp.played = 0;
+    return MSL_CORE_OK;
+}
+
+
 #else
 
 MslCoreResult msl_core_brute_create(MslCoreBatch* batch, uint32_t match_index,
@@ -1684,6 +1976,33 @@ MslCoreResult msl_core_brute_stats(const MslCoreBrute* brute,
 {
     (void) brute;
     (void) out;
+    return MSL_CORE_INVALID_STATE;
+}
+
+
+MslCoreResult msl_core_brute_eval_lines(MslCoreBrute* brute, const MslInput* menu,
+                                        uint32_t menu_count, const uint8_t* lines,
+                                        const uint16_t* lengths, uint32_t count,
+                                        uint32_t stride, uint32_t cap,
+                                        const MslLineParams* params, uint32_t level,
+                                        int16_t* out_frame)
+{
+    (void) brute; (void) menu; (void) menu_count; (void) lines; (void) lengths;
+    (void) count; (void) stride; (void) cap; (void) params; (void) level; (void) out_frame;
+    return MSL_CORE_INVALID_STATE;
+}
+
+MslCoreResult msl_core_brute_expand(MslCoreBrute* brute, const MslInput* menu,
+                                    uint32_t menu_count, const uint8_t* lines,
+                                    const uint16_t* lengths, uint32_t count,
+                                    uint32_t stride, uint32_t limit,
+                                    const MslLineParams* params, uint32_t level,
+                                    uint64_t* out_key, float* out_score,
+                                    uint8_t* out_status)
+{
+    (void) brute; (void) menu; (void) menu_count; (void) lines; (void) lengths;
+    (void) count; (void) stride; (void) limit; (void) params; (void) level;
+    (void) out_key; (void) out_score; (void) out_status;
     return MSL_CORE_INVALID_STATE;
 }
 

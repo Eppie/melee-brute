@@ -729,6 +729,25 @@ MslResult msl_brute_search(MslBrute* brute, int32_t frames, int32_t attacker, in
                                              level, attacking, out_holds));
 }
 
+MslResult msl_brute_eval_lines(MslBrute* brute, const MslInput* menu, uint32_t menu_count,
+                               const uint8_t* lines, const uint16_t* lengths, uint32_t count,
+                               uint32_t stride, uint32_t cap, const MslLineParams* params,
+                               uint32_t level, int16_t* out_frame) {
+  return public_result(msl_core_brute_eval_lines((MslCoreBrute*)brute, menu, menu_count, lines,
+                                                 lengths, count, stride, cap, params, level,
+                                                 out_frame));
+}
+
+MslResult msl_brute_expand(MslBrute* brute, const MslInput* menu, uint32_t menu_count,
+                           const uint8_t* lines, const uint16_t* lengths, uint32_t count,
+                           uint32_t stride, uint32_t limit, const MslLineParams* params,
+                           uint32_t level, uint64_t* out_key, float* out_score,
+                           uint8_t* out_status) {
+  return public_result(msl_core_brute_expand((MslCoreBrute*)brute, menu, menu_count, lines,
+                                             lengths, count, stride, limit, params, level,
+                                             out_key, out_score, out_status));
+}
+
 MslResult msl_brute_stats(const MslBrute* brute, MslBruteStats* out) {
   return public_result(msl_core_brute_stats((const MslCoreBrute*)brute, out));
 }

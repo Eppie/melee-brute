@@ -44,4 +44,18 @@ MslCoreResult msl_core_brute_search(MslCoreBrute* brute, int32_t frames,
 MslCoreResult msl_core_brute_stats(const MslCoreBrute* brute,
                                    MslBruteStats* out);
 
+MslCoreResult msl_core_brute_eval_lines(MslCoreBrute* brute, const MslInput* menu,
+                                        uint32_t menu_count, const uint8_t* lines,
+                                        const uint16_t* lengths, uint32_t count,
+                                        uint32_t stride, uint32_t cap,
+                                        const MslLineParams* params, uint32_t level,
+                                        int16_t* out_frame);
+MslCoreResult msl_core_brute_expand(MslCoreBrute* brute, const MslInput* menu,
+                                    uint32_t menu_count, const uint8_t* lines,
+                                    const uint16_t* lengths, uint32_t count,
+                                    uint32_t stride, uint32_t limit,
+                                    const MslLineParams* params, uint32_t level,
+                                    uint64_t* out_key, float* out_score,
+                                    uint8_t* out_status);
+
 #endif

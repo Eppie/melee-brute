@@ -33,6 +33,12 @@ void msl_core_match_brute_view(const MslCoreMatch* match, int player,
 // What a player looks like from outside, coarsely: position and speeds to
 // 0.01, action and its frame, hitlag, shield to 0.1, facing, jumps left.
 enum { MSL_CORE_BRUTE_LOOK_FIELDS = 11 };
+// What a ledge search reads of one fighter after a frame.
+typedef struct MslCoreLedgeLook {
+    float x, y, vx_air, vx_ground, vy;
+    int32_t action, frame, facing_right, on_ground, jumps, hitlag;
+} MslCoreLedgeLook;
+void msl_core_match_ledge_look(const MslCoreMatch* match, int player, MslCoreLedgeLook* out);
 void msl_core_match_brute_look(const MslCoreMatch* match, int player,
                                int64_t out[MSL_CORE_BRUTE_LOOK_FIELDS]);
 

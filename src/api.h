@@ -562,6 +562,34 @@ MSL_API MslResult msl_brute_search(MslBrute* brute, int32_t frames, int32_t atta
                                    int32_t* out_holds);
 MSL_API MslResult msl_brute_stats(const MslBrute* brute, MslBruteStats* out);
 
+// Line search: single-player input lines played from the current state, for questions like "fewest
+// frames to reach an action" (a ledge grab). A line is `lengths[i]` menu indices at
+// `lines + i * stride`. Each call uses checkpoint levels from `level` up and leaves the state as it
+// found it. Lines are played in sorted order and share the replay of a common prefix.
+typedef struct MslLineParams {
+  uint32_t player;        // fighter index to watch
+  uint32_t target_action; // reaching it ends the line (CliffCatch: 252)
+  float ledge_x, ledge_y; // where the target is, for the bound and the score
+  float vmax, reach;      // bound: frames left >= (|x - ledge_x| - reach) / vmax
+  float lose_below;       // y below this ends the line as lost
+  float facing_sign;      // +1: must face right to reach the target, -1: left
+} MslLineParams;
+
+// out_frame[i]: the frame (1-based) on which line i reaches the target within `cap` frames, else -1.
+MSL_API MslResult msl_brute_eval_lines(MslBrute* brute, const MslInput* menu, uint32_t menu_count,
+                                       const uint8_t* lines, const uint16_t* lengths, uint32_t count,
+                                       uint32_t stride, uint32_t cap, const MslLineParams* params,
+                                       uint32_t level, int16_t* out_frame);
+// Every menu input after every line: child (i, k) is at i * menu_count + k. out_status: 0 dropped (lost
+// or cannot reach the target by frame `limit`), 1 kept, 2 reached the target. out_key is a 64-bit key of
+// what the fighter looks like (place and speeds to 0.01, action and frame, facing, ground, jumps,
+// hitlag) and of the input's stick zones and buttons; out_score orders the kept ones (lower first).
+MSL_API MslResult msl_brute_expand(MslBrute* brute, const MslInput* menu, uint32_t menu_count,
+                                   const uint8_t* lines, const uint16_t* lengths, uint32_t count,
+                                   uint32_t stride, uint32_t limit, const MslLineParams* params,
+                                   uint32_t level, uint64_t* out_key, float* out_score,
+                                   uint8_t* out_status);
+
 #ifdef __cplusplus
 }
 #endif

@@ -588,6 +588,23 @@ void msl_core_match_brute_view(const MslCoreMatch* match, int player,
     out->action_frame = (uint16_t) state_age_i16(fp->cur_anim_frame);
 }
 
+void msl_core_match_ledge_look(const MslCoreMatch* match, int player, MslCoreLedgeLook* out)
+{
+    const Fighter* fp = GET_FIGHTER(match->fighters[player]);
+    int jumps_left = fp->co_attrs.max_jumps - fp->x1968_jumpsUsed;
+    out->x = match->output_pos_x[player];
+    out->y = match->output_pos_y[player];
+    out->vx_air = fp->self_vel.x;
+    out->vx_ground = fp->gr_vel;
+    out->vy = fp->self_vel.y;
+    out->action = fp->motion_id;
+    out->frame = (uint16_t) state_age_i16(fp->cur_anim_frame);
+    out->facing_right = fp->facing_dir > 0.0F;
+    out->on_ground = fp->ground_or_air == GA_Ground;
+    out->jumps = jumps_left > 0 ? jumps_left : 0;
+    out->hitlag = float_frames_u16(fp->dmg.x195c_hitlag_frames);
+}
+
 void msl_core_match_brute_look(const MslCoreMatch* match, int player,
                                int64_t out[MSL_CORE_BRUTE_LOOK_FIELDS])
 {
