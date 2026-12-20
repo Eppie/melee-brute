@@ -28,6 +28,28 @@ def test_timing_rejects_different_results():
         bench.timings([job], 2, lines)
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="native Linux sanitizers")
+def test_sanitized_versus_tapes(monkeypatch):
+    if not (bench.BUILD / "sanitize/simulation-bench").is_file():
+        pytest.skip("build simulation-sanitize to check the native simulator")
+    # UBSan recovers by default, which would let the child process exit successfully.
+    monkeypatch.setenv("UBSAN_OPTIONS", "halt_on_error=1")
+    c = bench.sim.Character
+    tape = bench.inputs(12, 1800)
+    jobs = [bench.case(stage, (c.FALCON, c.MARTH), 12, tape) for stage in bench.sim.Stage]
+    jobs.append(
+        bench.case(
+            bench.sim.Stage.MUSHROOM_KINGDOM_II,
+            (c.MARIO, c.FALCON),
+            193847,
+            bench.inputs(193847, 1800),
+        )
+    )
+    _, lines = bench.execute(jobs, 1, min(os.sched_getaffinity(0)), "sanitize")
+    results = bench.timings(jobs, 1, lines)
+    assert all(row["frames"] == len(tape) or 0 in row["stocks"] for row in results)
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="native Linux benchmark")
 def test_scalar_timing_matches_public_match():
     if not all(

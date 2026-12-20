@@ -336,8 +336,8 @@ HOSTED_LEGACY_CFLAGS := \
 	-Wno-incompatible-pointer-types
 NATIVE_COMMON_CFLAGS := $(CFLAGS) $(HOSTED_LEGACY_CFLAGS)
 ifeq ($(HOST_GNU),0)
-# Keep missing returns visible even in the largely unmodified game sources.
-NATIVE_COMMON_CFLAGS := $(filter-out -w,$(CFLAGS)) -Wno-everything -Wreturn-type \
+# Reject missing returns even in the largely unmodified game sources.
+NATIVE_COMMON_CFLAGS := $(filter-out -w,$(CFLAGS)) -Wno-everything -Werror=return-type \
 	$(HOSTED_LEGACY_CFLAGS) -Wno-error=incompatible-function-pointer-types \
 	-Wno-error=implicit-int -Wno-error=deprecated-non-prototype
 endif

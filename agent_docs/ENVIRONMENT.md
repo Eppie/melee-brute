@@ -119,17 +119,19 @@ Until steps 1-4 are green on the host, do not record aggregate identities or out
 
 ## Checking native code with Clang
 
-Clang builds show missing-return warnings. To check a controller tape with
+Clang treats missing returns as errors. To check a controller tape with
 AddressSanitizer and UndefinedBehaviorSanitizer, use the separate diagnostic
 runner. It needs game data, Clang 20 with its sanitizer runtimes and `lld-20`.
 
 ```sh
 make -j8 simulation-sanitize
+.venv/bin/python -m pytest -q tests/test_simulation_bench.py -k sanitized_versus
 .venv/bin/python -m tools.performance.simulation --sanitize --runs 1 --frames 1800 \
   --stage MUSHROOM_KINGDOM_II --players MARIO FALCON --seed 193847
 ```
 
-Diagnostics go to stderr. UBSan normally reports errors and continues.
+The test stops at the first diagnostic on any of the 29 stages. With the
+standalone runner UBSan normally reports errors to stderr and continues.
 Set `UBSAN_OPTIONS=halt_on_error=1` to stop at the first report. These
 checks cover the executed paths. Use replay comparisons to verify output
 and uninstrumented builds for speed measurements.
