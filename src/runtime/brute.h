@@ -57,6 +57,7 @@ MslCoreResult msl_core_brute_expand(MslCoreBrute* brute, const MslInput* menu,
                                     const MslLineParams* params, uint32_t level,
                                     uint64_t* out_key, float* out_score,
                                     uint8_t* out_status);
+MslCoreResult msl_core_brute_hitboxes(MslCoreBrute* brute, uint32_t player, float* out);
 MslCoreResult msl_core_brute_variants(const uint8_t* best, uint32_t length,
                                       uint32_t menu_count, uint64_t rng_seed,
                                       uint32_t limit, uint8_t* out_lines,

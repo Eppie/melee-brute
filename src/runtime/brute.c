@@ -2041,6 +2041,15 @@ static inline uint64_t variant_rand(uint64_t* s)
     return x;
 }
 
+MslCoreResult msl_core_brute_hitboxes(MslCoreBrute* brute, uint32_t player, float* out)
+{
+    if (brute == NULL || out == NULL || player > 1) {
+        return MSL_CORE_INVALID_ARGUMENT;
+    }
+    msl_core_match_hitboxes(brute->match, (int) player, out);
+    return MSL_CORE_OK;
+}
+
 MslCoreResult msl_core_brute_variants(const uint8_t* best, uint32_t length,
                                       uint32_t menu_count, uint64_t rng_seed,
                                       uint32_t limit, uint8_t* out_lines,

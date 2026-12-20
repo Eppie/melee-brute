@@ -605,6 +605,20 @@ void msl_core_match_ledge_look(const MslCoreMatch* match, int player, MslCoreLed
     out->hitlag = float_frames_u16(fp->dmg.x195c_hitlag_frames);
 }
 
+void msl_core_match_hitboxes(const MslCoreMatch* match, int player, float out[20])
+{
+    const Fighter* fp = GET_FIGHTER(match->fighters[player]);
+    int i;
+    for (i = 0; i < 4; i++) {
+        const HitCapsule* h = &fp->x914[i];
+        out[5 * i + 0] = (float) h->state;
+        out[5 * i + 1] = h->x4C.x;
+        out[5 * i + 2] = h->x4C.y;
+        out[5 * i + 3] = h->x4C.z;
+        out[5 * i + 4] = h->x43_b1 ? h->scale : h->scale * fp->x34_scale.y;
+    }
+}
+
 void msl_core_match_brute_look(const MslCoreMatch* match, int player,
                                int64_t out[MSL_CORE_BRUTE_LOOK_FIELDS])
 {

@@ -748,6 +748,10 @@ MslResult msl_brute_expand(MslBrute* brute, const MslInput* menu, uint32_t menu_
                                              out_key, out_score, out_status));
 }
 
+MslResult msl_brute_hitboxes(MslBrute* brute, uint32_t player, float* out) {
+  return public_result(msl_core_brute_hitboxes((MslCoreBrute*)brute, player, out));
+}
+
 MslResult msl_brute_variants(const uint8_t* best, uint32_t length, uint32_t menu_count,
                              uint64_t rng_seed, uint32_t limit, uint8_t* out_lines,
                              uint16_t* out_lengths, uint32_t stride, uint32_t* out_count) {

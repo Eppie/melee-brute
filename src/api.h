@@ -589,6 +589,8 @@ MSL_API MslResult msl_brute_expand(MslBrute* brute, const MslInput* menu, uint32
                                    uint32_t stride, uint32_t limit, const MslLineParams* params,
                                    uint32_t level, uint64_t* out_key, float* out_score,
                                    uint8_t* out_status);
+// The four hitboxes of `player`, 5 floats each: state (0 off), world x, y, z, radius.
+MSL_API MslResult msl_brute_hitboxes(MslBrute* brute, uint32_t player, float* out);
 // Variants of `best` (length `length`, menu size `menu_count`) that are shorter than it: run-length
 // edits of up to three runs, shifts, deletions, deletion plus replacement, and random edits, at most
 // `limit`, written like `lines` above. Duplicates are possible.

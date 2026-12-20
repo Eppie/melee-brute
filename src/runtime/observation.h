@@ -39,6 +39,9 @@ typedef struct MslCoreLedgeLook {
     int32_t action, frame, facing_right, on_ground, jumps, hitlag;
 } MslCoreLedgeLook;
 void msl_core_match_ledge_look(const MslCoreMatch* match, int player, MslCoreLedgeLook* out);
+/* The fighter's four hitboxes, 5 floats each: state (0 off), world x, y, z of the current position, and the
+   radius the hit test uses (scale times the fighter's model scale unless the hitbox ignores it). */
+void msl_core_match_hitboxes(const MslCoreMatch* match, int player, float out[20]);
 void msl_core_match_brute_look(const MslCoreMatch* match, int player,
                                int64_t out[MSL_CORE_BRUTE_LOOK_FIELDS]);
 
