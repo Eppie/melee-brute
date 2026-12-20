@@ -237,6 +237,11 @@ void HSD_ObjAllocInit(HSD_ObjAllocData* data, size_t size, u32 align)
     data->num_limit = -1;
     data->heap_limit_size = 0;
     data->heap_limit_num = -1;
+    // A free slot stores a native pointer even when the live object, such
+    // as a 12-byte vector, only requires four-byte alignment.
+    if (align < _Alignof(HSD_ObjAllocLink)) {
+        align = _Alignof(HSD_ObjAllocLink);
+    }
     data->align = align - 1;
     data->size = (size + data->align) & ~data->align;
     data->next = alloc_datas;
