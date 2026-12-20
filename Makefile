@@ -397,8 +397,13 @@ else
 RELEASE_PGO_FLAGS := -fprofile-use=$(FAST_PROFILE)
 $(NATIVE_COMPILE_OBJS) $(PYTHON_CORE_OBJS): $(FAST_PROFILE)
 endif
+ifeq ($(UNAME_S),Darwin)
+FAST_LTO_CACHE_FLAG := -Wl,-cache_path_lto,$(BUILD_ROOT)/cache
+else
+FAST_LTO_CACHE_FLAG := -Wl,--thinlto-cache-dir=$(BUILD_ROOT)/cache
+endif
 RELEASE_LINK_FLAGS := $(RELEASE_ARCH_FLAGS) -O3 -flto=thin -fuse-ld=$(FAST_LLD) \
-	-Wl,--thinlto-cache-dir=$(BUILD_ROOT)/cache -w $(RELEASE_PGO_FLAGS)
+	$(FAST_LTO_CACHE_FLAG) -w $(RELEASE_PGO_FLAGS)
 endif
 NATIVE_RELEASE_CFLAGS := $(NATIVE_COMMON_CFLAGS) $(RELEASE_OPT) -fno-pie -fomit-frame-pointer \
 	-fcf-protection=none -fno-asynchronous-unwind-tables -fno-unwind-tables \
