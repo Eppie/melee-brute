@@ -36,10 +36,20 @@ GObjFunc* HSD_GObj_804D7810;
 
 int HSD_GObj_804085F0[] = { 1, 4, 2, 0 };
 
+static void msl_remove_lights(HSD_Obj* obj)
+{
+    HSD_LObjRemoveAll((HSD_LObj*) obj);
+}
+
+static void msl_remove_joints(HSD_Obj* obj)
+{
+    HSD_JObjRemoveAll((HSD_JObj*) obj);
+}
+
 static GObjFunc HSD_GObj_80408600[] = {
     HSD_GObj_80391120,
-    (GObjFunc) HSD_LObjRemoveAll,
-    (GObjFunc) HSD_JObjRemoveAll,
+    msl_remove_lights,
+    msl_remove_joints,
     HSD_GObj_803911C0,
 };
 

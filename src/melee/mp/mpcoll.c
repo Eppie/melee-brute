@@ -2845,7 +2845,7 @@ static inline bool inline2(CollData* coll, int i)
     } else {
         mpColl_IsEcbTiny = false;
     }
-    result = mpColl_80043754((void*) mpColl_8004ACE4, coll, i);
+    result = mpColl_80043754(mpColl_8004ACE4, coll, i);
     mpCollEnd(coll, result, false);
     return result;
 }
@@ -4040,7 +4040,7 @@ bool mpColl_8004AB80(CollData* coll)
     return true;
 }
 
-bool mpColl_8004ACE4(CollData* coll, int flags)
+bool mpColl_8004ACE4(CollData* coll, u32 flags)
 {
     bool touching_floor; // r29
     u32 left_right;      // r28

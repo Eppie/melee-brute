@@ -54,7 +54,7 @@
 ///* 1C7B24 */ static void grAnime_801C7B24(HSD_GObj* gobj, int arg1, u32 arg2,
 ///                                          f32 arg8);
 #ifdef MSL_CORE_HOSTED
-/* 1C82E8 */ static void fn_801C82E8(HSD_AObj* arg0, HSD_AObj** arg1);
+/* 1C82E8 */ static void fn_801C82E8(HSD_AObj* arg0, void* result);
 #else
 /* 1C82E8 */ static void fn_801C82E8(int arg0, int* arg1);
 #endif
@@ -518,7 +518,8 @@ enum {
 typedef void (*Callback1)(HSD_AObj* aobj, HSD_TObj* obj, u32 flags,
                           float param);
 typedef void (*Callback0)(HSD_AObj* aobj);
-typedef void (*Callback2)(HSD_AObj* aobj, int param);
+typedef void (*MslAObjPointerCallback)(HSD_AObj*, void*);
+typedef void (*MslAObjFlagsCallback)(HSD_AObj*, u32);
 typedef void (*Callback4)(HSD_AObj* aobj, HSD_TObj* obj, u32 flags, int param);
 typedef void (*Callback3)(HSD_AObj* aobj, HSD_TObj* obj, int param);
 
@@ -545,11 +546,11 @@ void grAnime_801C6F50(HSD_AObj* aobj, void* obj, u32 flags, void* func,
     case 1:
         ((Callback1) func)(aobj, obj, flags, *(float*) param);
         break;
-    case 2:
-        ((Callback2) func)(aobj, *(int*) param);
+    case AOBJ_ARG_AV:
+        ((MslAObjPointerCallback) func)(aobj, ((callbackArg*) param)->v);
         break;
-    case 3:
-        ((Callback2) func)(aobj, *(int*) param);
+    case AOBJ_ARG_AU:
+        ((MslAObjFlagsCallback) func)(aobj, ((callbackArg*) param)->d);
         break;
     case 4:
         ((Callback0) func)(aobj);
@@ -1232,10 +1233,11 @@ void grAnime_801C8138(HSD_GObj* gobj, enum_t arg1, bool arg2)
 // Preserve the source's first-AObj result without the PPC register-image
 // setjmp buffer. Continuing the read-only traversal has no gameplay side
 // effect.
-void fn_801C82E8(HSD_AObj* arg0, HSD_AObj** arg1)
+void fn_801C82E8(HSD_AObj* arg0, void* result)
 {
-    if (*arg1 == NULL) {
-        *arg1 = arg0;
+    HSD_AObj** first = result;
+    if (*first == NULL) {
+        *first = arg0;
     }
 #else
 void fn_801C82E8(int arg0, int* arg1)
@@ -1265,7 +1267,7 @@ HSD_AObj* grAnime_801C8318(HSD_GObj* gobj, int arg1, u32 arg2)
     }
 #ifdef MSL_CORE_HOSTED
     HSD_ForeachAnim(jobj, JOBJ_TYPE, var_r30, fn_801C82E8, AOBJ_ARG_AV,
-                    &sp14);
+                    (void*) &sp14);
 #else
     if (__setjmp(&grAnime_8049EE40.buf) == 0) {
         HSD_ForeachAnim(jobj, JOBJ_TYPE, var_r30, fn_801C82E8, AOBJ_ARG_AV,

@@ -95,7 +95,7 @@
 /* 04A678 */ bool mpColl_8004A678_Floor(CollData*, int line_id);
 /* 04A908 */ bool mpColl_8004A908_Floor(CollData*, int line_id);
 /* 04AB80 */ bool mpColl_8004AB80(CollData*);
-/* 04ACE4 */ bool mpColl_8004ACE4(CollData*, int);
+/* 04ACE4 */ bool mpColl_8004ACE4(CollData*, u32);
 /* 04B108 */ bool mpColl_8004B108(CollData*);
 /* 04B21C */ bool mpColl_8004B21C(CollData*, ftCollisionBox*);
 /* 04B2DC */ bool mpColl_8004B2DC(CollData*);
