@@ -3319,7 +3319,7 @@ void ftColl_8007BA0C(Fighter_GObj* gobj)
         int i;
         for (i = 0; i < ftDevice_BuryThingCount; i++) {
             struct ftDeviceUnk5* cur = &ftDevice_BuryThings[i];
-            UNK_T x0 = cur->x0;
+            Ground_GObj* x0 = cur->x0;
             if (x0 != NULL) {
                 ftCommon_BuryType x4 = cur->x4;
                 if (ftCo_800C0A28(gobj, x0, x4) && cur->cb(x0, gobj)) {
@@ -3342,7 +3342,7 @@ void ftColl_8007BAC0(Fighter_GObj* gobj)
     Fighter* fp;
     lbColl_80008D30_arg1* desc;
     u32 type;
-    struct ftDeviceUnk3* arr;
+    MslFtDeviceHazard* arr;
     PAD_STACK(8);
 
     if (gm_8016B1C4()) {
@@ -3370,7 +3370,7 @@ void ftColl_8007BAC0(Fighter_GObj* gobj)
             if (ground != NULL) {
                 type = arr[i].type;
                 if (ftCo_800C0A28(gobj, ground, type)) {
-                    if (arr[i].active_cb(ground, gobj, (Vec3*) &desc)) {
+                    if (arr[i].active_cb(ground, gobj, &desc)) {
                         if (max == 0) {
                             ftCo_800C08A0(gobj, (Fighter_GObj*) ground, desc,
                                           type);

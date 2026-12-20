@@ -359,7 +359,7 @@ void grGarden_80203494(Ground_GObj* arg) {}
 
 void grGarden_80203498(Item_GObj* item_gobj, Ground* gp) {}
 
-bool grGarden_8020349C(u32 unk, HSD_GObj* player, Vec3* water)
+bool grGarden_8020349C(Ground_GObj* unused, HSD_GObj* player, Vec3* water)
 {
     bool uVar1;
     float dVar3;

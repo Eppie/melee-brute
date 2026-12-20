@@ -50,7 +50,7 @@ void ftCo_800C06C0(void)
     }
 }
 
-void ftCo_800C06E8(Ground_GObj* gobj, int arg1, void* func)
+void ftCo_800C06E8(Ground_GObj* gobj, int arg1, ftDevice_Callback0 func)
 {
     int i;
 
@@ -66,7 +66,7 @@ void ftCo_800C06E8(Ground_GObj* gobj, int arg1, void* func)
     HSD_ASSERTREPORT(0x49, 0, "fighter chk device wind func num over!\n");
 }
 
-void ftCo_800C0764(Ground_GObj* arg0, u32 arg1, void* arg2)
+void ftCo_800C0764(Ground_GObj* arg0, u32 arg1, MslFtDeviceCatch arg2)
 {
     int i;
     for (i = 0; i < 2; ++i) {
@@ -82,11 +82,9 @@ void ftCo_800C0764(Ground_GObj* arg0, u32 arg1, void* arg2)
     HSD_ASSERTREPORT(0x6FU, 0, "fighter chk device catch func num over!\n");
 }
 
-/// @todo pretty sure arg2 is a ftDevice callback, but unsure if its
-/// always of type ftDevice_Callback0.
-void ftCo_800C07F8(Ground_GObj* arg0, u32 arg1, void* arg2)
+void ftCo_800C07F8(Ground_GObj* arg0, u32 arg1, MslFtDeviceCollision arg2)
 {
-    struct ftDeviceUnk3* entry = &ft_80459A8C;
+    MslFtDeviceHazard* entry = &ft_80459A8C;
     if (entry->ground == NULL) {
         entry->ground = arg0;
         entry->type = arg1;

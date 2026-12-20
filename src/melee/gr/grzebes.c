@@ -2257,7 +2257,8 @@ bool grZebes_801DCBB0(Vec3* vec, int val)
     return false;
 }
 
-bool grZebes_801DCBFC(Ground_GObj* gobj, HSD_GObj* fobj, void* arg)
+bool grZebes_801DCBFC(Ground_GObj* gobj, HSD_GObj* fobj,
+                       lbColl_80008D30_arg1** hazard)
 {
     f32 unused;
     f32 unused2;
@@ -2270,7 +2271,7 @@ bool grZebes_801DCBFC(Ground_GObj* gobj, HSD_GObj* fobj, void* arg)
     ftLib_80086684(fobj, &prev);
     prev.y += intercept;
     if (pos.y < slope) {
-        *(void**) arg = grZe_804D6990->hazard;
+        *hazard = grZe_804D6990->hazard;
         if (prev.y > slope) {
             Ground_801C43A4(&pos);
             Ground_801C53EC(0x61A82);

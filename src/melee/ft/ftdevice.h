@@ -10,6 +10,14 @@
 
 #include <dolphin/mtx.h>
 
+// Collision callbacks fill a hazard descriptor pointer, while wind
+// callbacks fill a velocity vector. Both entries occupy three PPC words.
+typedef struct MslFtDeviceHazard {
+    Ground_GObj* ground;
+    u32 type;
+    MslFtDeviceCollision active_cb;
+} MslFtDeviceHazard;
+
 #ifdef MSL_CORE_HOSTED
 // These registries contain live Ground GObj pointers and callbacks installed
 // by the selected stage. They are match state, not a process-wide service.
@@ -21,7 +29,7 @@ typedef struct MslFtDeviceState {
     // through these labels, including the barrel and Brinstar acid.
     struct ftDeviceUnk3 entries[1];
     struct ftDeviceUnk5 bury_entries[2];
-    struct ftDeviceUnk3 collision_entry;
+    MslFtDeviceHazard collision_entry;
     struct ftDeviceUnk4 counts;
     int bury_count;
     int collision_count;
@@ -42,7 +50,7 @@ MslFtDeviceState* msl_core_ft_device_state(void);
 #else
 /* 459A68 */ extern struct ftDeviceUnk3 ft_80459A68[4];
 /* 459A74 */ extern struct ftDeviceUnk5 ftDevice_BuryThings[2];
-/* 459A8C */ extern struct ftDeviceUnk3 ft_80459A8C;
+/* 459A8C */ extern MslFtDeviceHazard ft_80459A8C;
 /* 4D6570 */ extern int ft_804D6570;
 /* 4D6574 */ extern int ftDevice_BuryThingCount;
 /* 4D6578 */ extern struct ftDeviceUnk4 ft_804D6578;
@@ -53,7 +61,7 @@ MslFtDeviceState* msl_core_ft_device_state(void);
 /* 0C0694 */ enum_t ftCo_800C0694(Fighter* fp);
 /* 0C06B4 */ int ftCo_800C06B4(Fighter* fp);
 /* 0C06C0 */ void ftCo_800C06C0(void);
-/* 0C06E8 */ void ftCo_800C06E8(Ground_GObj*, int, void*);
-/* 0C0764 */ void ftCo_800C0764(Ground_GObj*, u32, void*);
-/* 0C07F8 */ void ftCo_800C07F8(Ground_GObj*, u32, void*);
+/* 0C06E8 */ void ftCo_800C06E8(Ground_GObj*, int, ftDevice_Callback0);
+/* 0C0764 */ void ftCo_800C0764(Ground_GObj*, u32, MslFtDeviceCatch);
+/* 0C07F8 */ void ftCo_800C07F8(Ground_GObj*, u32, MslFtDeviceCollision);
 #endif

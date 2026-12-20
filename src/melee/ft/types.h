@@ -1024,11 +1024,10 @@ struct ftDeviceUnk4 {
 };
 STATIC_ASSERT(sizeof(struct ftDeviceUnk4) == 0x8);
 
-/// TODO same as ftDeviceUnk3
 struct ftDeviceUnk5 {
-    UNK_T x0;
+    Ground_GObj* x0;
     ftCommon_BuryType x4;
-    bool (*cb)(UNK_T, Fighter_GObj*);
+    MslFtDeviceCatch cb;
 };
 STATIC_ASSERT(sizeof(struct ftDeviceUnk5) == 0xC);
 

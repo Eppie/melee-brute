@@ -1783,7 +1783,7 @@ void fn_801D0924(HSD_GObj* gobj, int renderpass)
 }
 
 // Weird parameter stuff, but it matches?
-bool grCastle_801D09B8(void* unused, HSD_GObj* gobj, Vec3* arg2)
+bool grCastle_801D09B8(Ground_GObj* unused, HSD_GObj* gobj, Vec3* arg2)
 {
     Vec3 sp2C;
     Vec3 sp20;

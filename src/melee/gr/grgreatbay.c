@@ -1037,7 +1037,8 @@ bool grGreatBay_801F66A4(void)
     return false;
 }
 
-bool grGreatBay_801F6708(u32 unk, HSD_GObj* gobj)
+bool grGreatBay_801F6708(Ground_GObj* unused, HSD_GObj* gobj,
+                        lbColl_80008D30_arg1** hazard)
 {
     Vec3 current;
     Vec3 previous;

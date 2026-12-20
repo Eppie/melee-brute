@@ -83,6 +83,9 @@ typedef void (*FighterEvent)(Fighter* fp);
 typedef void (*FtCmd)(Fighter_GObj*, CommandInfo*);
 typedef void (*FtCmd2)(Fighter_GObj*, CommandInfo*, int);
 typedef bool (*ftDevice_Callback0)(Ground_GObj*, Fighter_GObj*, Vec3*);
+typedef bool (*MslFtDeviceCatch)(Ground_GObj*, Fighter_GObj*);
+typedef bool (*MslFtDeviceCollision)(Ground_GObj*, Fighter_GObj*,
+                                     lbColl_80008D30_arg1**);
 
 typedef enum FighterKind {
     /* 00 */ FTKIND_MARIO,
