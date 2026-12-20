@@ -22,6 +22,9 @@ export function Players() {
           </>
         )}
       </For>
+      <For each={access("renderDatas")}>
+        {(renderData: RenderData) => <RestHitbox renderData={renderData} />}
+      </For>
     </>
   );
 }
@@ -170,5 +173,32 @@ function Hexagon(props: { x: number; y: number; r: number }) {
       </defs>
       <polygon points={points()} fill="#8abce9" mask="url(#innerHexagon)" />
     </>
+  );
+}
+
+// Where Rest's hitbox would be if Puff pressed Rest on this frame, from the simulator: green if it would
+// land, red if it would come out and miss. Drawn at its true size, with a faint ring so it stays visible.
+function RestHitbox(props: { renderData: RenderData }) {
+  const st = createMemo(() => (props.renderData.playerState as any).restStatus ?? 0);
+  const color = createMemo(() => (st() === 2 ? "#16a34a" : "#dc2626"));
+  return (
+    <Show when={st() > 0}>
+      <circle
+        cx={(props.renderData.playerState as any).restX}
+        cy={(props.renderData.playerState as any).restY}
+        r={(props.renderData.playerState as any).restR + 3}
+        fill="none"
+        stroke={color()}
+        stroke-width={0.6}
+        opacity={0.6}
+      />
+      <circle
+        cx={(props.renderData.playerState as any).restX}
+        cy={(props.renderData.playerState as any).restY}
+        r={(props.renderData.playerState as any).restR}
+        fill={color()}
+        opacity={0.85}
+      />
+    </Show>
   );
 }

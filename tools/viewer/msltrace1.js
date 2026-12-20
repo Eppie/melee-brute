@@ -376,6 +376,11 @@ function viewerPlayer(frameNumber, playerIndex, row, playerLookup, inputs) {
       isPowershieldActive: Boolean(row[playerLookup.powershield]),
       isDead: Boolean(row[playerLookup.dead]),
       isOffscreen: false,
+      // Rest overlay (rest_hitbox/trace.py): 0 no Rest possible, 1 Rest would miss, 2 Rest would land.
+      restStatus: Number(row[playerLookup.restStatus] || 0),
+      restX: Number(row[playerLookup.restX] || 0),
+      restY: Number(row[playerLookup.restY] || 0),
+      restR: Number(row[playerLookup.restR] || 0),
     },
   };
 }
