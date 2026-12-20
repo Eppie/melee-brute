@@ -47,7 +47,7 @@ StageData grKr_803E4D0C = {
     6,
 };
 
-#define grKr_804D6A08 ((grKr_804D6A08_t*) stage_info.yakumono_param)
+#define grKr_804D6A08 ((const grKr_804D6A08_t*) stage_info.yakumono_param)
 #include <runtime/context.h>
 #include <runtime/source_state.h>
 #define grKr_804D6A0C (msl_core_ground_state()->kraid_effect)
@@ -285,7 +285,6 @@ void grKraid_801FE6D8(HSD_JObj* hand, float param2)
         min = grKr_804D6A08->map_rot_spd_min;
         rot = (max / min) / 132.0f;
         rot = rot * min;
-        grKr_804D6A08->map_rot_spd_min = grKr_804D6A08->map_rot_spd_min;
         map->gv.kraid.x8 = rot * ((handpos.x < 0.0f) ? -handpos.x : handpos.x);
         if (map->gv.kraid.x8 < grKr_804D6A08->map_rot_spd_min) {
             map->gv.kraid.x8 = grKr_804D6A08->map_rot_spd_min;

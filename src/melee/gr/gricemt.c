@@ -1293,37 +1293,29 @@ static inline void grIceMt_GetRandomTimer(int* out)
 
 int fn_801F8E58(Ground_GObj* arg0, int* out)
 {
-    Ground* gp;
-    s32* p;
+    Ground* gp = GET_GROUND(arg0);
+    s16* timers = gp->gv.icemt9.x18;
     s32 i;
-    s32 max;
+    s32 max = 0;
     s32 list[12];
     s32 chosen;
 
-    arg0 = (Ground_GObj*) (gp = arg0->user_data);
-    p = &list[max = 0];
     for (i = 0; i < 12; i++) {
-        if (gp->gv.icemt9.x18[0] == 0 && (Stage_80225194() != 212 || i >= 4)) {
-            *p = i;
-            p++;
-            max++;
+        if (timers[i] == 0 && (Stage_80225194() != 212 || i >= 4)) {
+            list[max++] = i;
         }
-        gp = (Ground*) ((u8*) gp + 2);
     }
 
     HSD_ASSERT(2077, max);
     chosen = grIceMt_GetRandomIndex(max, list);
 
-    gp = (Ground*) arg0;
     for (i = 0; i < 12; i++) {
-        if (gp->gv.icemt9.x18[0] > 0) {
-            gp->gv.icemt9.x18[0]--;
+        if (timers[i] > 0) {
+            timers[i]--;
         }
-        gp = (Ground*) ((u8*) gp + 2);
     }
 
-    gp = (Ground*) arg0;
-    gp->gv.icemt9.x18[chosen] = yakumono_param->x2;
+    timers[chosen] = yakumono_param->x2;
     grIceMt_GetRandomTimer(out);
     return chosen;
 }
