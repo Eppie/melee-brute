@@ -8,13 +8,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(MSL_CORE_NATIVE) && !defined(MSL_CORE_WASM) && defined(__linux__)
+#if defined(MSL_CORE_NATIVE) && !defined(MSL_CORE_WASM) && \
+    (defined(__linux__) || defined(__APPLE__))
 
 #include <pthread.h>
 #include <signal.h>
 #include <sys/mman.h>
 #if defined(__AES__)
 #include <immintrin.h>
+#elif defined(__ARM_FEATURE_AES) || defined(__ARM_FEATURE_CRYPTO)
+#define BRUTE_ARM_AES 1
+#endif
+#if defined(__aarch64__)
+#include <arm_neon.h>
 #endif
 
 // Take-back without copying the match: its memory is write-protected, the
@@ -27,8 +33,15 @@
 // when `n` pages had been written holds pages 0..n; a page written later had,
 // at the time of that checkpoint, the content the handler kept.
 
+// The protection granule is the VM page: 16 KiB on Apple Silicon.
+#if defined(__APPLE__) && defined(__aarch64__)
+#define BRUTE_PAGE_SIZE 16384
+#else
+#define BRUTE_PAGE_SIZE 4096
+#endif
+
 enum {
-    BRUTE_PAGE = 4096,
+    BRUTE_PAGE = BRUTE_PAGE_SIZE,
     BRUTE_REGISTRY = 256,
     BRUTE_LEVEL_UNSET = UINT32_MAX,
     BRUTE_TABLE_WAYS = 4,
@@ -116,7 +129,15 @@ struct MslCoreBrute {
 
 static MslCoreBrute* volatile registry[BRUTE_REGISTRY];
 static pthread_mutex_t registry_mutex = PTHREAD_MUTEX_INITIALIZER;
-static struct sigaction previous_action;
+// A write to a read-only page raises SIGSEGV on Linux and SIGBUS on macOS.
+#if defined(__APPLE__)
+#define BRUTE_SIGNAL_COUNT 2
+static const int brute_signals[BRUTE_SIGNAL_COUNT] = { SIGSEGV, SIGBUS };
+#else
+#define BRUTE_SIGNAL_COUNT 1
+static const int brute_signals[BRUTE_SIGNAL_COUNT] = { SIGSEGV };
+#endif
+static struct sigaction previous_actions[BRUTE_SIGNAL_COUNT];
 static int previous_action_saved;
 
 // --- hashing
@@ -151,6 +172,63 @@ static void hash_blocks(const uint8_t* bytes, size_t size, uint64_t tweak,
     s0 = _mm_aesenc_si128(s0, k);
     s0 = _mm_aesenc_si128(s0, k);
     _mm_storeu_si128((void*) out, s0);
+#elif defined(BRUTE_ARM_AES)
+    // ARM's AES round over 16 independent lanes, which keeps the AES units
+    // busy (4 lanes run at a third of the speed): aese+aesmc is
+    // MixColumns(SubBytes(ShiftRows(s ^ 0))), and the block is folded in after,
+    // which is what x86's aesenc(s, block) computes. A tail of 64-byte blocks
+    // goes into the first four lanes.
+    const uint8x16_t zero = vdupq_n_u8(0);
+    uint64x2_t tk = { 0xBE5466CF34E90C6CULL, 0x452821E638D01377ULL };
+    const uint8x16_t k = vreinterpretq_u8_u64(tk);
+    uint8x16_t s[16];
+    size_t i = 0;
+    int j;
+#define BRUTE_AESENC(state, b) \
+    veorq_u8(vaesmcq_u8(vaeseq_u8((state), zero)), (b))
+    for (j = 0; j < 16; ++j) {
+        uint64x2_t t = { tweak + (uint64_t) j * 0x9E3779B97F4A7C15ULL,
+                         ~tweak ^ ((uint64_t) j * 0x243F6A8885A308D3ULL) };
+        s[j] = vreinterpretq_u8_u64(t);
+    }
+    for (; i + 256 <= size; i += 256) {
+        s[0] = BRUTE_AESENC(s[0], vld1q_u8(bytes + i));
+        s[1] = BRUTE_AESENC(s[1], vld1q_u8(bytes + i + 16));
+        s[2] = BRUTE_AESENC(s[2], vld1q_u8(bytes + i + 32));
+        s[3] = BRUTE_AESENC(s[3], vld1q_u8(bytes + i + 48));
+        s[4] = BRUTE_AESENC(s[4], vld1q_u8(bytes + i + 64));
+        s[5] = BRUTE_AESENC(s[5], vld1q_u8(bytes + i + 80));
+        s[6] = BRUTE_AESENC(s[6], vld1q_u8(bytes + i + 96));
+        s[7] = BRUTE_AESENC(s[7], vld1q_u8(bytes + i + 112));
+        s[8] = BRUTE_AESENC(s[8], vld1q_u8(bytes + i + 128));
+        s[9] = BRUTE_AESENC(s[9], vld1q_u8(bytes + i + 144));
+        s[10] = BRUTE_AESENC(s[10], vld1q_u8(bytes + i + 160));
+        s[11] = BRUTE_AESENC(s[11], vld1q_u8(bytes + i + 176));
+        s[12] = BRUTE_AESENC(s[12], vld1q_u8(bytes + i + 192));
+        s[13] = BRUTE_AESENC(s[13], vld1q_u8(bytes + i + 208));
+        s[14] = BRUTE_AESENC(s[14], vld1q_u8(bytes + i + 224));
+        s[15] = BRUTE_AESENC(s[15], vld1q_u8(bytes + i + 240));
+    }
+    for (; i < size; i += 64) {
+        s[0] = BRUTE_AESENC(s[0], vld1q_u8(bytes + i));
+        s[1] = BRUTE_AESENC(s[1], vld1q_u8(bytes + i + 16));
+        s[2] = BRUTE_AESENC(s[2], vld1q_u8(bytes + i + 32));
+        s[3] = BRUTE_AESENC(s[3], vld1q_u8(bytes + i + 48));
+    }
+    for (j = 0; j < 8; ++j) {
+        s[j] = BRUTE_AESENC(s[j], s[j + 8]);
+    }
+    for (j = 0; j < 4; ++j) {
+        s[j] = BRUTE_AESENC(s[j], s[j + 4]);
+    }
+    s[0] = BRUTE_AESENC(s[0], s[1]);
+    s[2] = BRUTE_AESENC(s[2], s[3]);
+    s[0] = BRUTE_AESENC(s[0], s[2]);
+    s[0] = BRUTE_AESENC(s[0], k);
+    s[0] = BRUTE_AESENC(s[0], k);
+    s[0] = BRUTE_AESENC(s[0], k);
+#undef BRUTE_AESENC
+    vst1q_u8((uint8_t*) out, s[0]);
 #else
     uint64_t a = tweak ^ 0x243F6A8885A308D3ULL;
     uint64_t b = ~tweak ^ 0x13198A2E03707344ULL;
@@ -221,33 +299,45 @@ static void brute_fault(int signal_number, siginfo_t* info, void* context)
         }
     }
     // Not a protected page: hand the fault to whoever had the signal before.
-    if (previous_action.sa_flags & SA_SIGINFO) {
-        previous_action.sa_sigaction(signal_number, info, context);
-    } else if (previous_action.sa_handler != SIG_DFL &&
-               previous_action.sa_handler != SIG_IGN)
     {
-        previous_action.sa_handler(signal_number);
-    } else {
-        signal(signal_number, SIG_DFL);
+        const struct sigaction* previous = &previous_actions[0];
+        int i;
+        for (i = 0; i < BRUTE_SIGNAL_COUNT; ++i) {
+            if (brute_signals[i] == signal_number) {
+                previous = &previous_actions[i];
+            }
+        }
+        if (previous->sa_flags & SA_SIGINFO) {
+            previous->sa_sigaction(signal_number, info, context);
+        } else if (previous->sa_handler != SIG_DFL &&
+                   previous->sa_handler != SIG_IGN)
+        {
+            previous->sa_handler(signal_number);
+        } else {
+            signal(signal_number, SIG_DFL);
+        }
     }
 }
 
 static void install_handler(void)
 {
     struct sigaction action;
-    struct sigaction current;
+    int i;
     memset(&action, 0, sizeof(action));
     action.sa_sigaction = brute_fault;
     action.sa_flags = SA_SIGINFO | SA_NODEFER;
     sigemptyset(&action.sa_mask);
     pthread_mutex_lock(&registry_mutex);
-    sigaction(SIGSEGV, NULL, &current);
-    if (!(current.sa_flags & SA_SIGINFO) ||
-        current.sa_sigaction != brute_fault)
-    {
-        previous_action = current;
-        previous_action_saved = 1;
-        sigaction(SIGSEGV, &action, NULL);
+    for (i = 0; i < BRUTE_SIGNAL_COUNT; ++i) {
+        struct sigaction current;
+        sigaction(brute_signals[i], NULL, &current);
+        if (!(current.sa_flags & SA_SIGINFO) ||
+            current.sa_sigaction != brute_fault)
+        {
+            previous_actions[i] = current;
+            previous_action_saved = 1;
+            sigaction(brute_signals[i], &action, NULL);
+        }
     }
     pthread_mutex_unlock(&registry_mutex);
 }
