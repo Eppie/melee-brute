@@ -21,9 +21,10 @@ int pl_803BCE70[16] = {
 int pl_80037B2C(struct plActionStats* arg0, int h_player, int idx)
 {
     HSD_ASSERT(0x89, 0 <= h_player && h_player < 8);
-    if (idx < 0x64) {
-        return arg0->x504[idx] & (1 << (u8) h_player);
+    if ((unsigned) idx >= StatsAttack_Count) {
+        return 0;
     }
+    return arg0->x504[idx] & (1 << (u8) h_player);
 }
 
 void pl_80037BC0(struct plAttackStats* stats, union Struct2070* ev)

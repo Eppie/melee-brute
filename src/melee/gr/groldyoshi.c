@@ -331,9 +331,8 @@ static inline s32 randi_between(s32 min, s32 max)
         } else {
             return min;
         }
-    } // else {
-    //    return min;
-    //}
+    }
+    return min;
 }
 
 // For some reason, the normal GET_GROUND didn't work here

@@ -57,7 +57,7 @@ grIceMt_801F91EC(HSD_GObj* param_1, s16* param_2, int param_3, int param_4,
                                      CollData* coll, int coll_x50,
                                      mpLib_GroundEnum ground_kind,
                                      float delta_y);
-/* 1F96E0 */ static float
+/* 1F96E0 */ static void
 grIceMt_801F96E0(struct grIceMt_GObj9_GObj10_UnderUpperIdPair*, float);
 /* 1FA7F0 */ static void onJointCollision(Ground* user_data, int joint_id,
                                           CollData* coll, int coll_x50,
@@ -130,7 +130,7 @@ typedef int (*GrIceMtCb)(Ground_GObj* gobj, int* out);
 /* 1F98A8 */ static void grIceMt_801F98A8(HSD_GObj* param1);
 /* 1F993C */ static float grIceMt_801F993C(int under_id, int upper_id);
 /* 1F9ACC */ static bool
-grIceMt_801F9ACC(struct grIceMt_GObj9_GObj10_UnderUpperIdPair* seg_, float y,
+grIceMt_801F9ACC(struct grIceMt_GObj9_GObj10_UnderUpperIdPair* seg_,
                  GrIceMtSegmentLookup ev, Ground_GObj* arg3);
 /* 1FA0BC */ static void
 grIceMt_801FA0BC(struct grIceMt_GObj9_GObj10_UnderUpperIdPair* ids);
@@ -638,9 +638,8 @@ void stageGObj9_GObjProc(Ground_GObj* gobj)
     Ground* gp = gobj->user_data;
     if (gp->gv.icemt9.x14 == 0) {
         grIceMt_801FA364(&gp->gv.icemt9.x0.state, &y, fn_801F8E58, gobj);
-        grIceMt_801F9ACC(&gp->gv.icemt9.x0.ids,
-                         grIceMt_801F96E0(&gp->gv.icemt9.x0.ids, -y),
-                         fn_801F9038, gobj);
+        grIceMt_801F96E0(&gp->gv.icemt9.x0.ids, -y);
+        grIceMt_801F9ACC(&gp->gv.icemt9.x0.ids, fn_801F9038, gobj);
         grIceMt_801F9668(y);
     }
 }
@@ -793,9 +792,8 @@ void stageGObj10_GObjProc(Ground_GObj* arg0)
         }
         sp30 = gp->gv.icemt10.x0.state.cur;
     }
-    grIceMt_801F9ACC(&gp->gv.icemt10.x0.ids,
-                     grIceMt_801F96E0(&gp->gv.icemt10.x0.ids, -sp30),
-                     fn_801F91A8, arg0);
+    grIceMt_801F96E0(&gp->gv.icemt10.x0.ids, -sp30);
+    grIceMt_801F9ACC(&gp->gv.icemt10.x0.ids, fn_801F91A8, arg0);
     grIceMt_801F9668(sp30);
     if (gp->gv.icemt10.x0.ids.under == -1) {
         gp->gv.icemt10.x14_b2 = 1;
@@ -1507,7 +1505,7 @@ void grIceMt_801F9668(float arg0)
     bg_gp->gv.icemt_bg.x0 = arg0;
 }
 
-float grIceMt_801F96E0(struct grIceMt_GObj9_GObj10_UnderUpperIdPair* arg0,
+void grIceMt_801F96E0(struct grIceMt_GObj9_GObj10_UnderUpperIdPair* arg0,
                        float y)
 {
     HSD_GObj* mgobj;
@@ -1580,7 +1578,7 @@ float grIceMt_801F993C(int under_id, int upper_id)
 }
 
 bool grIceMt_801F9ACC(struct grIceMt_GObj9_GObj10_UnderUpperIdPair* ids_,
-                      float y, GrIceMtSegmentLookup ev, Ground_GObj* arg3)
+                      GrIceMtSegmentLookup ev, Ground_GObj* arg3)
 {
     struct grIceMt_GObj9_GObj10_UnderUpperIdPair* ids = ids_;
     bool result = false;

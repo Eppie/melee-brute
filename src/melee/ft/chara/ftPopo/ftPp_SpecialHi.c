@@ -106,8 +106,6 @@ bool ftPp_SpecialS_80120FE0(Fighter_GObj* gobj)
             if (fp->mv.pp.speciallw.x0 == 0x53) {
                 it_802C2750(fp->fv.pp.x2238);
             }
-        } else {
-            goto end;
         }
     } else if (fp->mv.pp.speciallw.x0 == 8) {
         ftPp_SpecialS_801210C8(gobj);
@@ -117,9 +115,6 @@ bool ftPp_SpecialS_80120FE0(Fighter_GObj* gobj)
         }
     }
     return false;
-end: {
-    // original code returns without a value
-}
 }
 
 void ftPp_SpecialS_801210C8(Fighter_GObj* arg0)

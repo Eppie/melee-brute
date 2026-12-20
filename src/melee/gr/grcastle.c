@@ -1366,7 +1366,7 @@ void grCastle_801CF7B0(Ground_GObj* gobj)
                              : x2;
 }
 
-HSD_JObj* grCastle_801CF868(Ground_GObj* gobj)
+void grCastle_801CF868(Ground_GObj* gobj)
 {
     Ground* gp = GET_GROUND(gobj);
 

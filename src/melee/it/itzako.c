@@ -248,7 +248,7 @@ void it_8027B964(Item_GObj* item_gobj, bool chk)
     item->x40_vel = sp14;
 }
 
-int it_8027BA54(HSD_GObj* item_gobj, Vec3* arg1)
+void it_8027BA54(HSD_GObj* item_gobj, Vec3* arg1)
 {
     Vec3 sp20;
     Vec3 sp14;

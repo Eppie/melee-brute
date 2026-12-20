@@ -12,7 +12,7 @@
 /* 27B730 */ void it_8027B730(Item_GObj*);
 /* 27B798 */ bool it_8027B798(Item_GObj*, Vec3*);
 /* 27B964 */ void it_8027B964(Item_GObj*, bool);
-/* 27BA54 */ int it_8027BA54(HSD_GObj*, Vec3*);
+/* 27BA54 */ void it_8027BA54(HSD_GObj*, Vec3*);
 /* 27BB1C */ void it_8027BB1C(Vec3*, Vec3*);
 /* 27BBF4 */ void it_8027BBF4(Item_GObj*, bool, f64, f32);
 /* 27C0A8 */ void it_8027C0A8(Item_GObj*, f32, f32);
