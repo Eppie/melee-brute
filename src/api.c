@@ -748,6 +748,13 @@ MslResult msl_brute_expand(MslBrute* brute, const MslInput* menu, uint32_t menu_
                                              out_key, out_score, out_status));
 }
 
+MslResult msl_brute_variants(const uint8_t* best, uint32_t length, uint32_t menu_count,
+                             uint64_t rng_seed, uint32_t limit, uint8_t* out_lines,
+                             uint16_t* out_lengths, uint32_t stride, uint32_t* out_count) {
+  return public_result(msl_core_brute_variants(best, length, menu_count, rng_seed, limit, out_lines,
+                                               out_lengths, stride, out_count));
+}
+
 MslResult msl_brute_stats(const MslBrute* brute, MslBruteStats* out) {
   return public_result(msl_core_brute_stats((const MslCoreBrute*)brute, out));
 }

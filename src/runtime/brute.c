@@ -2007,3 +2007,190 @@ MslCoreResult msl_core_brute_expand(MslCoreBrute* brute, const MslInput* menu,
 }
 
 #endif
+
+
+// --- line search: shorter variants of a line (platform independent)
+
+typedef struct VariantOut {
+    uint8_t* lines;
+    uint16_t* lengths;
+    uint32_t stride, limit, count;
+} VariantOut;
+
+static int variant_emit(VariantOut* o, const uint8_t* v, uint32_t n)
+{
+    if (o->count >= o->limit) {
+        return 0;
+    }
+    if (n == 0 || n > o->stride) {
+        return 1;
+    }
+    memcpy(o->lines + (size_t) o->count * o->stride, v, n);
+    o->lengths[o->count] = (uint16_t) n;
+    o->count += 1;
+    return 1;
+}
+
+static inline uint64_t variant_rand(uint64_t* s)
+{
+    uint64_t x = *s;
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 17;
+    *s = x;
+    return x;
+}
+
+MslCoreResult msl_core_brute_variants(const uint8_t* best, uint32_t length,
+                                      uint32_t menu_count, uint64_t rng_seed,
+                                      uint32_t limit, uint8_t* out_lines,
+                                      uint16_t* out_lengths, uint32_t stride,
+                                      uint32_t* out_count)
+{
+    VariantOut o;
+    uint8_t v[1024];
+    uint8_t run_value[1024];
+    int run_length[1024];
+    uint32_t runs = 0;
+    uint32_t i, j, k, c, n;
+    uint64_t rng = rng_seed * 0x9E3779B97F4A7C15ULL + 1;
+    if (best == NULL || out_lines == NULL || out_lengths == NULL || out_count == NULL ||
+        length == 0 || length > 1000 || stride < length || menu_count == 0 || menu_count > 256)
+    {
+        return MSL_CORE_INVALID_ARGUMENT;
+    }
+    o.lines = out_lines;
+    o.lengths = out_lengths;
+    o.stride = stride;
+    o.limit = limit;
+    o.count = 0;
+    // runs of equal inputs
+    for (i = 0; i < length; ++i) {
+        if (runs > 0 && run_value[runs - 1] == best[i]) {
+            run_length[runs - 1] += 1;
+        } else {
+            run_value[runs] = best[i];
+            run_length[runs] = 1;
+            runs += 1;
+        }
+    }
+    // 1. run-length edits of one, two or three runs by -3..+3, shorter overall
+    {
+        uint32_t a, b, d;
+        int da, db, dd;
+        for (a = 0; a < runs; ++a) {
+            for (b = a; b < runs; ++b) {
+                for (d = b; d < runs; ++d) {
+                    for (da = -3; da <= 3; ++da) {
+                        for (db = (b == a ? 0 : -3); db <= (b == a ? 0 : 3); ++db) {
+                            for (dd = (d == b ? 0 : -3); dd <= (d == b ? 0 : 3); ++dd) {
+                                uint32_t r;
+                                if (da + db + dd >= 0) {
+                                    continue;
+                                }
+                                n = 0;
+                                for (r = 0; r < runs; ++r) {
+                                    int len = run_length[r] + (r == a ? da : 0) +
+                                              (r == b && b != a ? db : 0) +
+                                              (r == d && d != b ? dd : 0);
+                                    int t;
+                                    if (len < 0) {
+                                        n = 0;
+                                        break;
+                                    }
+                                    for (t = 0; t < len; ++t) {
+                                        v[n++] = run_value[r];
+                                    }
+                                }
+                                if (n > 0 && n < length && !variant_emit(&o, v, n)) {
+                                    goto done;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // 2. deletions of 1..4 consecutive frames; delete one and insert a copy of a neighbour elsewhere
+    for (i = 0; i < length; ++i) {
+        for (k = 1; k <= 4 && i + k <= length; ++k) {
+            n = 0;
+            for (j = 0; j < length; ++j) {
+                if (j < i || j >= i + k) {
+                    v[n++] = best[j];
+                }
+            }
+            if (!variant_emit(&o, v, n)) {
+                goto done;
+            }
+        }
+    }
+    for (i = 0; i < length; ++i) {
+        uint8_t d[1024];
+        uint32_t dn = 0;
+        for (j = 0; j < length; ++j) {
+            if (j != i) {
+                d[dn++] = best[j];
+            }
+        }
+        for (j = 0; j + 1 < dn; ++j) {
+            uint8_t ins[2] = { j ? d[j - 1] : d[0], d[j] };
+            for (c = 0; c < 2; ++c) {
+                n = 0;
+                memcpy(v, d, j);
+                n = j;
+                v[n++] = ins[c];
+                memcpy(v + n, d + j, dn - 1 - j);
+                n += dn - 1 - j;
+                if (!variant_emit(&o, v, n)) {
+                    goto done;
+                }
+            }
+        }
+        // 3. delete one and replace one, every way
+        for (j = 0; j < dn; ++j) {
+            for (c = 0; c < menu_count; ++c) {
+                if (c == d[j]) {
+                    continue;
+                }
+                memcpy(v, d, dn);
+                v[j] = (uint8_t) c;
+                if (!variant_emit(&o, v, dn)) {
+                    goto done;
+                }
+            }
+        }
+    }
+    // 4. random edits: 1-3 of replace / delete / insert / duplicate, cut to shorter than the line
+    while (o.count < o.limit) {
+        uint32_t edits = 1 + (uint32_t) (variant_rand(&rng) % 3);
+        memcpy(v, best, length);
+        n = length;
+        for (k = 0; k < edits && n > 0; ++k) {
+            uint32_t op = (uint32_t) (variant_rand(&rng) % 100);
+            uint32_t at = (uint32_t) (variant_rand(&rng) % n);
+            if (op < 45) {
+                v[at] = (uint8_t) (variant_rand(&rng) % menu_count);
+            } else if (op < 80 && n > 1) {
+                memmove(v + at, v + at + 1, n - at - 1);
+                n -= 1;
+            } else if (n < sizeof(v) - 1) {
+                uint8_t x = op < 90 ? (uint8_t) (variant_rand(&rng) % menu_count) : v[at];
+                memmove(v + at + 1, v + at, n - at);
+                v[at] = x;
+                n += 1;
+            }
+        }
+        if (n >= length) {
+            n = length - 1;
+        }
+        if (n == 0) {
+            continue;
+        }
+        variant_emit(&o, v, n);
+    }
+done:
+    *out_count = o.count;
+    return MSL_CORE_OK;
+}

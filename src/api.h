@@ -589,6 +589,12 @@ MSL_API MslResult msl_brute_expand(MslBrute* brute, const MslInput* menu, uint32
                                    uint32_t stride, uint32_t limit, const MslLineParams* params,
                                    uint32_t level, uint64_t* out_key, float* out_score,
                                    uint8_t* out_status);
+// Variants of `best` (length `length`, menu size `menu_count`) that are shorter than it: run-length
+// edits of up to three runs, shifts, deletions, deletion plus replacement, and random edits, at most
+// `limit`, written like `lines` above. Duplicates are possible.
+MSL_API MslResult msl_brute_variants(const uint8_t* best, uint32_t length, uint32_t menu_count,
+                                     uint64_t rng_seed, uint32_t limit, uint8_t* out_lines,
+                                     uint16_t* out_lengths, uint32_t stride, uint32_t* out_count);
 
 #ifdef __cplusplus
 }
